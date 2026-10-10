@@ -17,6 +17,10 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{F3A6D138
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NirvanaOnline.Protocol.Tests", "tests\NirvanaOnline.Protocol.Tests\NirvanaOnline.Protocol.Tests.csproj", "{B0CBF454-14AC-4EE4-AEFD-D3C6072ED852}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NirvanaOnline.AssetPipeline", "src\NirvanaOnline.AssetPipeline\NirvanaOnline.AssetPipeline.csproj", "{8BC65D9B-D476-44A8-B14F-1A69E78552FB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NirvanaOnline.AssetPipeline.Tests", "tests\NirvanaOnline.AssetPipeline.Tests\NirvanaOnline.AssetPipeline.Tests.csproj", "{6CFE4DC6-8CEF-474E-996A-AC18E59F117E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -46,6 +50,14 @@ Global
 		{B0CBF454-14AC-4EE4-AEFD-D3C6072ED852}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B0CBF454-14AC-4EE4-AEFD-D3C6072ED852}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B0CBF454-14AC-4EE4-AEFD-D3C6072ED852}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8BC65D9B-D476-44A8-B14F-1A69E78552FB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8BC65D9B-D476-44A8-B14F-1A69E78552FB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8BC65D9B-D476-44A8-B14F-1A69E78552FB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8BC65D9B-D476-44A8-B14F-1A69E78552FB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6CFE4DC6-8CEF-474E-996A-AC18E59F117E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6CFE4DC6-8CEF-474E-996A-AC18E59F117E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6CFE4DC6-8CEF-474E-996A-AC18E59F117E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6CFE4DC6-8CEF-474E-996A-AC18E59F117E}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{21A1CDD3-773D-4961-9587-694BCD014159} = {BB74DEBD-2108-4410-B67E-AC3D7C1AEDBB}
@@ -53,5 +65,7 @@ Global
 		{A7F10D81-317D-4AE5-B35F-449EA7E71725} = {BB74DEBD-2108-4410-B67E-AC3D7C1AEDBB}
 		{FAB37C6B-8B59-4CCB-9334-C27F98155C71} = {BB74DEBD-2108-4410-B67E-AC3D7C1AEDBB}
 		{B0CBF454-14AC-4EE4-AEFD-D3C6072ED852} = {F3A6D138-F758-4F31-8E87-97CA52C1FDB9}
+		{8BC65D9B-D476-44A8-B14F-1A69E78552FB} = {BB74DEBD-2108-4410-B67E-AC3D7C1AEDBB}
+		{6CFE4DC6-8CEF-474E-996A-AC18E59F117E} = {F3A6D138-F758-4F31-8E87-97CA52C1FDB9}
 	EndGlobalSection
 EndGlobal
