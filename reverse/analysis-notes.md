@@ -57,3 +57,26 @@ This file tracks the RE work for Tantra Online. Start here when picking up Phase
 ## Sessions log
 
 - *2026-10-09* — Phase 0 complete; solution scaffolded; learning projects verified. Ready to begin Phase 1.
+- *2026-10-10* — Phase 1 PRs #1, #2, #3, #4 all shipped. Asset RE produced:
+  - HpkReader (PR #1) — clean PAK format, version 1, 32-byte ASCII name table, 403 entries in MAINUI.hpk.
+  - TpaReader pivot to XML (PR #2) — discovered TantraParam_sv.tpa is cryptographically encrypted (Shannon entropy 7.9999/8.0); pivoted to parsing TantraParam.xml (SpreadsheetML 2003) directly via dump-tpa-schema + parse-tpa; populates a SQLite DB with 4 tables (item, monster, npc, portal) and ~6,500 rows total.
+  - TmbReader (PR #3) — same PAK shape as .hpk; 1,977 .tmb files in the client; geometry decoding deferred to Phase 3 (Ghidra RE of Tantra.exe + HT3DHeaven.dll).
+  - TccReader (PR #4) — header parser + raw-preview PNG; 64-byte header (`1.3\0` + build timestamp + `TANTRA_MAP\0` magic); data area is sparse pairs; full heightmap decode deferred to Phase 3.
+  - 16/16 xunit tests pass across the four PRs.
+
+## Asset formats
+
+The reverse/format-specs/ folder contains one markdown spec per format:
+
+| Spec | Format | Status |
+|---|---|---|
+| `hpk.md` | .hpk general pack | READ-AND-WRITE (PR #1) |
+| `tpa.md` | TantraParam XML → SQLite | READ-AND-WRITE (PR #2, XML pipeline) |
+| `tpa-schema.json` | TantraParam schema from tantradll.dll | GENERATED (PR #2) |
+| `tmb.md` | .tmb mesh bundle | HEADER ONLY (PR #3) |
+| `tcc.md` | .tcc map data | HEADER + PREVIEW (PR #4) |
+
+The .tpa binary and .tmx/.pt-file formats are documented as out of scope
+(encrypted / require Ghidra RE). The .tcc data area is observed as a
+sparse (index, value) layout but the grid dimensions and stride need
+Phase 3 work.

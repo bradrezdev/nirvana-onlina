@@ -38,7 +38,7 @@ public static class CommandDispatcher
             "parse-hpk"        => ParseHpkCommand.Run(rest),
             "parse-tpa"        => ParseTpaCommand.Run(rest),
             "parse-tmb"        => ParseTmbCommand.Run(rest),
-            "parse-tcc"        => NotYetImplemented("parse-tcc", "PR #4"),
+            "parse-tcc"        => ParseTccCommand.Run(rest),
             _                  => UnknownVerb(verb),
         };
     }
