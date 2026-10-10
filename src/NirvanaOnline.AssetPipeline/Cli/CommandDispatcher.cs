@@ -37,7 +37,7 @@ public static class CommandDispatcher
             "dump-tpa-schema"  => ExtractTpaSchemaCommand.Run(rest),
             "parse-hpk"        => ParseHpkCommand.Run(rest),
             "parse-tpa"        => ParseTpaCommand.Run(rest),
-            "parse-tmb"        => NotYetImplemented("parse-tmb", "PR #3"),
+            "parse-tmb"        => ParseTmbCommand.Run(rest),
             "parse-tcc"        => NotYetImplemented("parse-tcc", "PR #4"),
             _                  => UnknownVerb(verb),
         };
