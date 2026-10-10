@@ -1,0 +1,41 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+*.pdb
+*.dll
+*.exe
+!artifacts/**/.keep
+
+## Rider / VS Code
+.idea/
+.vscode/
+*.swp
+*.swo
+
+## Build output
+publish/
+*.nupkg
+*.snupkg
+
+## Runtime / local data
+*.db
+*.db-shm
+*.db-wal
+*.log
+*.pcap
+*.pcapng
+*.bin
+!reverse/packet-dumps/.keep
+!src/**/*.cs
+
+## Generated
+**/Generated/*.cs
+**/Migrations/*.cs
+
+## OS
+.DS_Store
+Thumbs.db
+._*
