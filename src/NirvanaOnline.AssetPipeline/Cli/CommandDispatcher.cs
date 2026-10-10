@@ -33,12 +33,13 @@ public static class CommandDispatcher
 
         return verb switch
         {
-            "dump-header" => DumpHeaderCommand.Run(rest),
-            "parse-hpk"   => ParseHpkCommand.Run(rest),
-            "parse-tpa"   => NotYetImplemented("parse-tpa", "PR #2"),
-            "parse-tmb"   => NotYetImplemented("parse-tmb", "PR #3"),
-            "parse-tcc"   => NotYetImplemented("parse-tcc", "PR #4"),
-            _             => UnknownVerb(verb),
+            "dump-header"      => DumpHeaderCommand.Run(rest),
+            "dump-tpa-schema"  => ExtractTpaSchemaCommand.Run(rest),
+            "parse-hpk"        => ParseHpkCommand.Run(rest),
+            "parse-tpa"        => ParseTpaCommand.Run(rest),
+            "parse-tmb"        => NotYetImplemented("parse-tmb", "PR #3"),
+            "parse-tcc"        => NotYetImplemented("parse-tcc", "PR #4"),
+            _                  => UnknownVerb(verb),
         };
     }
 
