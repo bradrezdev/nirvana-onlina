@@ -1,0 +1,858 @@
+{
+  "Version": 1,
+  "Source": "/Volumes/KINGSTON/Nueva carpeta/Tantra Tools y XMLs/tantradll.dll",
+  "ExtractedAt": "2026-10-10T05:52:35.8094640Z",
+  "TableCount": 4,
+  "Tables": [
+    {
+      "Name": "Monster",
+      "ColumnCount": 4,
+      "Columns": [
+        {
+          "Name": "ID",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "chi_szName",
+          "OdbcType": "TEXT",
+          "CSharpType": "string",
+          "SizeBytes": 0
+        },
+        {
+          "Name": "byteSize",
+          "OdbcType": "NUMBER",
+          "CSharpType": "byte",
+          "SizeBytes": 1
+        },
+        {
+          "Name": "byteReserve7",
+          "OdbcType": "NUMBER",
+          "CSharpType": "byte",
+          "SizeBytes": 1
+        }
+      ],
+      "RawCreateTable": "CREATE TABLE %s (ID NUMBER,chi_szName TEXT,byteSize NUMBER,byteReserve7 NUMBER)"
+    },
+    {
+      "Name": "Item",
+      "ColumnCount": 54,
+      "Columns": [
+        {
+          "Name": "ID",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "chi_szName",
+          "OdbcType": "TEXT",
+          "CSharpType": "string",
+          "SizeBytes": 0
+        },
+        {
+          "Name": "chi_szDescription",
+          "OdbcType": "TEXT",
+          "CSharpType": "string",
+          "SizeBytes": 0
+        },
+        {
+          "Name": "byteLevel",
+          "OdbcType": "NUMBER",
+          "CSharpType": "byte",
+          "SizeBytes": 1
+        },
+        {
+          "Name": "byteClass",
+          "OdbcType": "NUMBER",
+          "CSharpType": "byte",
+          "SizeBytes": 1
+        },
+        {
+          "Name": "sType",
+          "OdbcType": "NUMBER",
+          "CSharpType": "short",
+          "SizeBytes": 2
+        },
+        {
+          "Name": "iRupiah",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iSellRupiah",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "sMaxDurability",
+          "OdbcType": "NUMBER",
+          "CSharpType": "short",
+          "SizeBytes": 2
+        },
+        {
+          "Name": "byteMaxCount",
+          "OdbcType": "NUMBER",
+          "CSharpType": "byte",
+          "SizeBytes": 1
+        },
+        {
+          "Name": "iEffect1ID",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect1Function",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect1Duration",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect1Param1",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect1Param2",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect2ID",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect2Function",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect2Duration",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect2Param1",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect2Param2",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect3ID",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect3Function",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect3Duration",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect3Param1",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect3Param2",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect4ID",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect4Function",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect4Duration",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect4Param1",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect4Param2",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect5ID",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect5Function",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect5Duration",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect5Param1",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iEffect5Param2",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iCoolDownTime",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "byteRange",
+          "OdbcType": "NUMBER",
+          "CSharpType": "byte",
+          "SizeBytes": 1
+        },
+        {
+          "Name": "byteArmorType",
+          "OdbcType": "NUMBER",
+          "CSharpType": "byte",
+          "SizeBytes": 1
+        },
+        {
+          "Name": "byteAttackType",
+          "OdbcType": "NUMBER",
+          "CSharpType": "byte",
+          "SizeBytes": 1
+        },
+        {
+          "Name": "iCostTP",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iCostHP",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idCostItem",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iLimitTrimuriti",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iLimitTribe",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "byteLimitLevel",
+          "OdbcType": "NUMBER",
+          "CSharpType": "byte",
+          "SizeBytes": 1
+        },
+        {
+          "Name": "sLimitMusclechakra",
+          "OdbcType": "NUMBER",
+          "CSharpType": "short",
+          "SizeBytes": 2
+        },
+        {
+          "Name": "sLimitNerveChakra",
+          "OdbcType": "NUMBER",
+          "CSharpType": "short",
+          "SizeBytes": 2
+        },
+        {
+          "Name": "sLimitHeartChakra",
+          "OdbcType": "NUMBER",
+          "CSharpType": "short",
+          "SizeBytes": 2
+        },
+        {
+          "Name": "sLimitSoulChakra",
+          "OdbcType": "NUMBER",
+          "CSharpType": "short",
+          "SizeBytes": 2
+        },
+        {
+          "Name": "iRefinableItemType",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iCash",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "byteReserve4",
+          "OdbcType": "NUMBER",
+          "CSharpType": "byte",
+          "SizeBytes": 1
+        },
+        {
+          "Name": "byteReserve5",
+          "OdbcType": "NUMBER",
+          "CSharpType": "byte",
+          "SizeBytes": 1
+        },
+        {
+          "Name": "iEffectID",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        }
+      ],
+      "RawCreateTable": "CREATE TABLE %s (ID NUMBER,chi_szName TEXT,chi_szDescription TEXT,byteLevel NUMBER,byteClass NUMBER,sType NUMBER,iRupiah NUMBER,iSellRupiah NUMBER,sMaxDurability NUMBER,byteMaxCount NUMBER,iEffect1ID NUMBER,iEffect1Function NUMBER,iEffect1Duration NUMBER,iEffect1Param1 NUMBER,iEffect1Param2 NUMBER,iEffect2ID NUMBER,iEffect2Function NUMBER,iEffect2Duration NUMBER,iEffect2Param1 NUMBER,iEffect2Param2 NUMBER,iEffect3ID NUMBER,iEffect3Function NUMBER,iEffect3Duration NUMBER,iEffect3Param1 NUMBER,iEffect3Param2 NUMBER,iEffect4ID NUMBER,iEffect4Function NUMBER,iEffect4Duration NUMBER,iEffect4Param1 NUMBER,iEffect4Param2 NUMBER,iEffect5ID NUMBER,iEffect5Function NUMBER,iEffect5Duration NUMBER,iEffect5Param1 NUMBER,iEffect5Param2 NUMBER,iCoolDownTime NUMBER,byteRange NUMBER,byteArmorType NUMBER,byteAttackType NUMBER,iCostTP NUMBER,iCostHP NUMBER,idCostItem NUMBER,iLimitTrimuriti NUMBER,iLimitTribe NUMBER,byteLimitLevel NUMBER,sLimitMusclechakra NUMBER,sLimitNerveChakra NUMBER,sLimitHeartChakra NUMBER,sLimitSoulChakra NUMBER,iRefinableItemType NUMBER,iCash NUMBER,byteReserve4 NUMBER,byteReserve5 NUMBER,iEffectID NUMBER)"
+    },
+    {
+      "Name": "NPC",
+      "ColumnCount": 56,
+      "Columns": [
+        {
+          "Name": "ID",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "chi_szName",
+          "OdbcType": "TEXT",
+          "CSharpType": "string",
+          "SizeBytes": 0
+        },
+        {
+          "Name": "byteSize",
+          "OdbcType": "NUMBER",
+          "CSharpType": "byte",
+          "SizeBytes": 1
+        },
+        {
+          "Name": "byteZone",
+          "OdbcType": "NUMBER",
+          "CSharpType": "byte",
+          "SizeBytes": 1
+        },
+        {
+          "Name": "sPosX",
+          "OdbcType": "NUMBER",
+          "CSharpType": "short",
+          "SizeBytes": 2
+        },
+        {
+          "Name": "sPosZ",
+          "OdbcType": "NUMBER",
+          "CSharpType": "short",
+          "SizeBytes": 2
+        },
+        {
+          "Name": "idItem0",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem1",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem2",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem3",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem4",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem5",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem6",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem7",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem8",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem9",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem10",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem11",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem12",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem13",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem14",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem15",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem16",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem17",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem18",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem19",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem20",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem21",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem22",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem23",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem24",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem25",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem26",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem27",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem28",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem29",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem30",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem31",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem32",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem33",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem34",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem35",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem36",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem37",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem38",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem39",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem40",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem41",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem42",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem43",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem44",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem45",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem46",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem47",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem48",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "idItem49",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        }
+      ],
+      "RawCreateTable": "CREATE TABLE %s (ID NUMBER, chi_szName TEXT, byteSize NUMBER, byteZone NUMBER, sPosX NUMBER, sPosZ NUMBER, idItem0 NUMBER, idItem1 NUMBER, idItem2 NUMBER, idItem3 NUMBER, idItem4 NUMBER, idItem5 NUMBER, idItem6 NUMBER, idItem7 NUMBER, idItem8 NUMBER, idItem9 NUMBER, idItem10 NUMBER, idItem11 NUMBER, idItem12 NUMBER, idItem13 NUMBER, idItem14 NUMBER, idItem15 NUMBER, idItem16 NUMBER, idItem17 NUMBER, idItem18 NUMBER, idItem19 NUMBER, idItem20 NUMBER, idItem21 NUMBER, idItem22 NUMBER, idItem23 NUMBER, idItem24 NUMBER, idItem25 NUMBER, idItem26 NUMBER, idItem27 NUMBER, idItem28 NUMBER, idItem29 NUMBER, idItem30 NUMBER, idItem31 NUMBER, idItem32 NUMBER, idItem33 NUMBER, idItem34 NUMBER, idItem35 NUMBER, idItem36 NUMBER, idItem37 NUMBER, idItem38 NUMBER, idItem39 NUMBER, idItem40 NUMBER, idItem41 NUMBER, idItem42 NUMBER, idItem43 NUMBER, idItem44 NUMBER, idItem45 NUMBER, idItem46 NUMBER, idItem47 NUMBER, idItem48 NUMBER, idItem49 NUMBER)"
+    },
+    {
+      "Name": "Portal",
+      "ColumnCount": 23,
+      "Columns": [
+        {
+          "Name": "ID",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "chi_szName",
+          "OdbcType": "TEXT",
+          "CSharpType": "string",
+          "SizeBytes": 0
+        },
+        {
+          "Name": "dwServerID",
+          "OdbcType": "NUMBER",
+          "CSharpType": "uint",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "dwZoneLevel",
+          "OdbcType": "NUMBER",
+          "CSharpType": "uint",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "sStartX",
+          "OdbcType": "NUMBER",
+          "CSharpType": "short",
+          "SizeBytes": 2
+        },
+        {
+          "Name": "sStartZ",
+          "OdbcType": "NUMBER",
+          "CSharpType": "short",
+          "SizeBytes": 2
+        },
+        {
+          "Name": "sEndX",
+          "OdbcType": "NUMBER",
+          "CSharpType": "short",
+          "SizeBytes": 2
+        },
+        {
+          "Name": "sEndZ",
+          "OdbcType": "NUMBER",
+          "CSharpType": "short",
+          "SizeBytes": 2
+        },
+        {
+          "Name": "iGoPortal1",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iGoPortal2",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iGoPortal3",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iGoPortal4",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "iGoPortal5",
+          "OdbcType": "NUMBER",
+          "CSharpType": "int",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "dwFee1",
+          "OdbcType": "NUMBER",
+          "CSharpType": "uint",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "dwFee2",
+          "OdbcType": "NUMBER",
+          "CSharpType": "uint",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "dwFee3",
+          "OdbcType": "NUMBER",
+          "CSharpType": "uint",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "dwFee4",
+          "OdbcType": "NUMBER",
+          "CSharpType": "uint",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "dwFee5",
+          "OdbcType": "NUMBER",
+          "CSharpType": "uint",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "dwLevel1",
+          "OdbcType": "NUMBER",
+          "CSharpType": "uint",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "dwLevel2",
+          "OdbcType": "NUMBER",
+          "CSharpType": "uint",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "dwLevel3",
+          "OdbcType": "NUMBER",
+          "CSharpType": "uint",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "dwLevel4",
+          "OdbcType": "NUMBER",
+          "CSharpType": "uint",
+          "SizeBytes": 4
+        },
+        {
+          "Name": "dwLevel5",
+          "OdbcType": "NUMBER",
+          "CSharpType": "uint",
+          "SizeBytes": 4
+        }
+      ],
+      "RawCreateTable": "CREATE TABLE %s (ID NUMBER,chi_szName TEXT,dwServerID NUMBER,dwZoneLevel NUMBER,sStartX NUMBER,sStartZ NUMBER,sEndX NUMBER,sEndZ NUMBER,iGoPortal1 NUMBER,iGoPortal2 NUMBER,iGoPortal3 NUMBER,iGoPortal4 NUMBER,iGoPortal5 NUMBER,dwFee1 NUMBER,dwFee2 NUMBER,dwFee3 NUMBER,dwFee4 NUMBER,dwFee5 NUMBER,dwLevel1 NUMBER,dwLevel2 NUMBER,dwLevel3 NUMBER,dwLevel4 NUMBER,dwLevel5 NUMBER)"
+    }
+  ]
+}

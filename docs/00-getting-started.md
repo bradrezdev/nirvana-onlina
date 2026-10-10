@@ -53,7 +53,46 @@ echo "Hello Nirvana" | nc -w 1 localhost 9000
 - **Ghidra on macOS** — Java 17+ required. Download the `.zip`, unzip, run `./ghidraRun`.
 - **Wireshark on macOS** — needs the ChmodBPF helper installed. `brew install --cask wireshark` does this for you, but you'll be prompted for permission to capture.
 
-## Layout cheat-sheet
+## AssetPipeline CLI (Phase 1)
+
+The `NirvanaOnline.AssetPipeline` console is the workhorse for parsing
+Tantra's binary formats into a form the .NET server (and the Unity client,
+in Phase 3) can consume. After `dotnet build`, you can run any of:
+
+```bash
+# Inspect a binary's first 64 bytes (hex+ASCII).
+dotnet run --project src/NirvanaOnline.AssetPipeline -- dump-header <path>
+
+# Unpack a .hpk (general pack) and list every entry.
+dotnet run --project src/NirvanaOnline.AssetPipeline -- parse-hpk <path>
+
+# Extract the 4 CREATE TABLE schema definitions from tantradll.dll.
+dotnet run --project src/NirvanaOnline.AssetPipeline -- \
+    dump-tpa-schema "/Volumes/KINGSTON/Nueva carpeta/Tantra Tools y XMLs/tantradll.dll" \
+    --out reverse/format-specs/tpa-schema.json
+
+# Parse TantraParam.xml (SpreadsheetML 2003) into a SQLite DB the server can read.
+dotnet run --project src/NirvanaOnline.AssetPipeline -- \
+    parse-tpa --schema reverse/format-specs/tpa-schema.json \
+    --xml    "/Volumes/KINGSTON/Nueva carpeta/Tantra Tools y XMLs/XML del Server/Patch 0.9.9/TantraParam.xml" \
+    --sqlite ./nirvana.db
+
+# Inspect a .tmb mesh bundle (sub-mesh names + raw blob extraction).
+dotnet run --project src/NirvanaOnline.AssetPipeline -- parse-tmb <path>
+
+# Inspect a .tcc map file's header + emit a raw-preview PNG of the first 64 KB.
+dotnet run --project src/NirvanaOnline.AssetPipeline -- \
+    parse-tcc <path> --out ./jina1st-preview
+```
+
+All commands take `--help` for usage. Output formats are documented in
+`reverse/format-specs/{hpk,tpa,tmb,tcc}.md`.
+
+The `Tantra Tools y XMLs` path on the KINGSTON drive is the canonical
+location for `tantradll.dll` and the 6 master XMLs. Adjust if your
+checkout lives elsewhere.
+
+
 
 - `src/NirvanaOnline.Protocol/` — packet codec (Phase 3).
 - `src/NirvanaOnline.Data/` — EF Core + SQLite (Phase 4).
