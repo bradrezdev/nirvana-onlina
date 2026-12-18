@@ -29,6 +29,14 @@ Mapa: `.` tierra, `s` camino, `#` roca, `~` agua. Las coordenadas empiezan en ce
 
 El servidor aplica colisiones, distancia del combate, enfriamientos, botín y recompensa. El navegador solo envía intenciones. Se sincroniza por HTTP; no hay zonas remotas, economía, cuentas públicas, IA de persecución ni PvP. No se ha conectado el importador de XML a esta prealfa: `world.json` no es una conversión de esos archivos.
 
+## Usar el terreno original de Jina1st
+
+1. Descarga [`TerrainTex.hpk` de Jina1st](https://github.com/bradrezdev/tantraLevel/blob/main/PerfectTantraAlakshmi/resource/map/Jina1st/TerrainTex.hpk) desde TantraLevel.
+2. Pon el archivo sin renombrarlo en `src/NirvanaOnline.Server.Host/textures-local/`. También puedes apuntar `NIRVANA_JINA_TERRAIN` directamente al HPK en tu copia de TantraLevel en la misma máquina.
+3. Reinicia `dotnet run` y recarga el juego. El cliente debe decir **Terreno original de Jina1st**.
+
+Nirvana lee localmente las 16 secciones DDS del paquete, sin extraer ni duplicar archivos. Si no está el paquete válido de **Jina1st**, conserva las texturas manuales o el dibujo provisional. El aspecto del terreno es de Tantra; el mapa de colisiones y la simulación siguen siendo los de Valle del Alba. No se importan el mapa 3D, los modelos ni las reglas del cliente original.
+
 ## Texturas locales de terreno
 
 Valle del Alba puede dibujar el suelo con archivos que tengas en tu PC. No requiere cambiar `world.json`, ni subir los archivos al repositorio o a un servicio externo.

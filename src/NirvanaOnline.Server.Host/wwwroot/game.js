@@ -6,7 +6,7 @@ const tile = 34;
 let world, state, token, busy = false, held = null;
 const byType = new Map();
 const terrain = new Map();
-let backdrop;
+let backdrop, jinaAtlas;
 const storeKey = "nirvana.local.profiles.v1";
 function report(message) { $("status").textContent = message; }
 function getProfiles() {
@@ -64,8 +64,21 @@ function draw() {
     backdrop=document.createElement("canvas");
     backdrop.width=canvas.width;backdrop.height=canvas.height;
     const layer=backdrop.getContext("2d");
+    if (jinaAtlas) {
+      const scale=Math.max(backdrop.width/jinaAtlas.width,backdrop.height/jinaAtlas.height);
+      const w=jinaAtlas.width*scale,h=jinaAtlas.height*scale;
+      layer.drawImage(jinaAtlas,(backdrop.width-w)/2,(backdrop.height-h)/2,w,h);
+    }
     world.map.forEach((row,y) => Array.from(row).forEach((c,x) => {
       const a=x*tile, b=y*tile;
+      if(jinaAtlas){
+        if(c==="#"||c==="~"){
+          layer.fillStyle=c==="#"?"#0c172066":"#10456766";
+          layer.fillRect(a,b,tile,tile);
+          layer.strokeStyle="#dde8d522";layer.strokeRect(a+.5,b+.5,tile,tile);
+        }
+        return;
+      }
       layer.fillStyle=colors[c];layer.fillRect(a,b,tile,tile);
       if (terrain.has(c)) {layer.drawImage(terrain.get(c),a,b,tile,tile);return;}
       if ((x*7+y*3)%5===0) {layer.fillStyle="#ffffff10";layer.fillRect(a+4,b+10,2,6);layer.fillRect(a+8,b+14,2,5);}
@@ -159,12 +172,20 @@ setInterval(async()=>{
     world.enemyTypes.forEach(t=>byType.set(t.id,t));
     $("zone").textContent=world.name;canvas.width=world.map[0].length*tile;canvas.height=world.map.length*tile;
     profileButtons();
-    void NirvanaTerrain.load().then(({images,errors})=>{
-      for(const [key,value] of images)terrain.set(key,value);
-      const status=images.size?"Texturas locales: "+images.size+"/4.":"Terreno provisional: sin texturas locales.";
-      $("terrain-note").textContent=status+(errors.length?" No se pudo abrir: "+errors.join(", ")+".":"");
+    void (async()=>{
+      const jina=await NirvanaTerrain.loadJina();
+      if(jina.atlas){
+        jinaAtlas=jina.atlas;
+        $("terrain-note").textContent="Terreno original de Jina1st · Las casillas sombreadas siguen las colisiones de Nirvana.";
+      }else{
+        const {images,errors}=await NirvanaTerrain.load();
+        for(const [key,value] of images)terrain.set(key,value);
+        const status=images.size?"Texturas locales: "+images.size+"/4.":"Terreno provisional: sin texturas locales.";
+        $("terrain-note").textContent=status+(jina.error?" "+jina.error:"")+
+          (errors.length?" No se pudo abrir: "+errors.join(", ")+".":"");
+      }
       backdrop=null;draw();
-    });
+    })();
     const active=sessionStorage.getItem("nirvana.active");
     if(active)await enter(active);
   }catch(err){report("No se pudo abrir el mundo local: "+err.message);}
