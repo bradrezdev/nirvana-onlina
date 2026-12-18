@@ -58,7 +58,7 @@ const attr=(n,name)=>n.getAttributeNS(SS,name);
 const data=c=>elements(c,"Data")[0];
 const value=c=>data(c)?.textContent??"";
 const PAGE=35;
-let doc, sheets=[], fileName="", dirty=0, rows=[], filtered=[], page=0, pending, timer;
+let doc, source="", positions, edits, sheets=[], fileName="", dirty=0, rows=[], filtered=[], page=0, pending, timer;
 
 function parseXML(source){
   if (/<!DOCTYPE\b/i.test(source.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g,""))) throw Error("No se admiten documentos con DOCTYPE.");
@@ -102,6 +102,45 @@ function validate(c,s){
   if(t==="Number"&&(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(s)||!Number.isFinite(Number(s)))) throw Error("Escribe un número válido. Usa punto para los decimales.");
   if(t==="Boolean"&&!/^[01]$/.test(s)) throw Error("Escribe 0 o 1.");
 }
+// Keep all unedited XML markup intact. Map the validated document's element
+// order to original source offsets instead of reserializing Excel metadata.
+function sourcePositions(xml,parsed){
+  const all=parsed.getElementsByTagName("*"), offsets=new WeakMap(), stack=[];
+  const tags=/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|<(?:[^<>"']|"[^"]*"|'[^']*')*>/g;
+  let token,i=0;
+  while((token=tags.exec(xml))){
+    const raw=token[0];
+    if(raw.startsWith("<?")||raw.startsWith("<!"))continue;
+    const match=raw.match(/^<(\/?)([^\t\r\n />]+)/);
+    if(!match)throw Error("No se pudo conservar la estructura del XML.");
+    const [,closing,name]=match;
+    if(closing){
+      const entry=stack.pop();
+      if(!entry||entry.name!==name)throw Error("No se pudo conservar la estructura del XML.");
+      if(entry.node.namespaceURI===SS&&entry.node.localName==="Data"){
+        offsets.set(entry.node,{from:entry.after,to:token.index});
+      }
+      continue;
+    }
+    const node=all[i++];
+    if(!node||node.nodeName!==name)throw Error("No se pudo conservar la estructura del XML.");
+    if(raw.endsWith("/>")){
+      if(node.namespaceURI===SS&&node.localName==="Data"){
+        offsets.set(node,{from:tags.lastIndex-2,to:tags.lastIndex,closing:name});
+      }
+    }else stack.push({name,node,after:tags.lastIndex});
+  }
+  if(i!==all.length||stack.length)throw Error("No se pudo conservar la estructura del XML.");
+  return offsets;
+}
+function changeData(node,next){
+  const position=positions.get(node);
+  if(!position)throw Error("No se pudo identificar la celda dentro del XML.");
+  const escaped=next.replace(/[&<>\r]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\r":"&#13;"})[c]);
+  const value=position.closing?">"+escaped+"</"+position.closing+">":escaped;
+  edits.set(position,{...position,value});
+  node.textContent=next;
+}
 function sameXML(a,b){
   if(!b||a.nodeType!==b.nodeType)return false;
   if(a.nodeType===1){
@@ -112,9 +151,18 @@ function sameXML(a,b){
   return a.childNodes.length===b.childNodes.length&&Array.from(a.childNodes).every((n,i)=>sameXML(n,b.childNodes[i]));
 }
 function exportXML(parsed){
-  const source=new XMLSerializer().serializeToString(parsed).replace(/^<\?xml\b[^?]*\?>\s*/i,"");
-  const output='<?xml version="1.0" encoding="UTF-8"?>\n'+source;
-  if(!sameXML(parsed,parseXML(output))) throw Error("La copia no conservó la estructura del libro. No se descargó.");
+  const parts=[];
+  let from=0;
+  for(const edit of [...edits.values()].sort((a,b)=>a.from-b.from)){
+    if(edit.from<from)throw Error("Dos ediciones se superponen. No se descargó.");
+    parts.push(source.slice(from,edit.from),edit.value);
+    from=edit.to;
+  }
+  parts.push(source.slice(from));
+  const output=parts.join("").replace(/^<\?xml\b[^?]*\?>/i,d=>d.replace(
+    /(\bencoding\s*=\s*["'])[^"']+(["'])/i,"$1UTF-8$2"
+  ));
+  if(!sameXML(parsed,parseXML(output)))throw Error("La copia no conservó la estructura del libro. No se descargó.");
   return output;
 }
 function status(text,error=false){$("message").textContent=text;$("message").dataset.error=String(error);}
@@ -165,7 +213,7 @@ $("editForm").onsubmit=e=>{
   e.preventDefault();if(!pending)return;
   const {c}=pending,s=$("value").value;
   try{
-    if(s!==value(c)){validate(c,s);data(c).textContent=s;dirty++;status(dirty+" cambios aplicados en «"+fileName+"». Guarda una copia para conservarlos.");}
+    if(s!==value(c)){validate(c,s);changeData(data(c),s);dirty++;status((dirty===1?"1 cambio aplicado":dirty+" cambios aplicados")+" en «"+fileName+"». Guarda una copia para conservarlos.");}
     $("editor").close();search(false);$("query").focus();
   }catch(err){$("editError").textContent=err.message;}
 };
@@ -178,10 +226,12 @@ $("file").onchange=async e=>{
   $("file").disabled=true;
   try{
     if(f.size>30*1024*1024)throw Error("El límite de esta versión es 30 MB por XML.");
-    const parsed=parseXML(decode(await f.arrayBuffer()));
+    const xml=decode(await f.arrayBuffer());
+    const parsed=parseXML(xml);
     const next=elements(parsed.documentElement,"Worksheet");
     if(!next.length)throw Error("El libro no contiene hojas.");
-    clearTimeout(timer);doc=parsed;sheets=next;fileName=f.name;dirty=0;
+    const index=sourcePositions(xml,parsed);
+    clearTimeout(timer);doc=parsed;source=xml;positions=index;edits=new Map();sheets=next;fileName=f.name;dirty=0;
     $("sheet").replaceChildren(...sheets.map((s,i)=>new Option(attr(s,"Name")||"Hoja "+(i+1),i)));
     $("work").hidden=false;$("download").disabled=false;showSheet();
     status("«"+fileName+"»: "+sheets.length+" hojas. Selecciona una celda para editarla.");
