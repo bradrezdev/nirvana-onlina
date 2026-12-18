@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+  <Worksheet ss:Name="Item">
+    <Table>
+      <Row><Cell><Data ss:Type="String">ID</Data></Cell><Cell><Data ss:Type="String">Nombre</Data></Cell><Cell><Data ss:Type="String">Precio</Data></Cell></Row>
+      <Row><Cell><Data ss:Type="Number">1001</Data></Cell><Cell><Data ss:Type="String">Poción de ejemplo</Data></Cell><Cell><Data ss:Type="Number">20</Data></Cell></Row>
+      <Row><Cell><Data ss:Type="Number">1002</Data></Cell><Cell><Data ss:Type="String">Espada de práctica</Data></Cell><Cell><Data ss:Type="Number">150</Data></Cell></Row>
+    </Table>
+  </Worksheet>
+</Workbook>
