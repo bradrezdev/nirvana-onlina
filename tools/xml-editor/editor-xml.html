@@ -105,9 +105,9 @@ function validate(c,s){
 // Keep all unedited XML markup intact. Map the validated document's element
 // order to original source offsets instead of reserializing Excel metadata.
 function sourcePositions(xml,parsed){
-  const all=parsed.getElementsByTagName("*"), offsets=new WeakMap(), stack=[];
+  const walker=parsed.createTreeWalker(parsed,NodeFilter.SHOW_ELEMENT), offsets=new WeakMap(), stack=[];
   const tags=/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|<(?:[^<>"']|"[^"]*"|'[^']*')*>/g;
-  let token,i=0;
+  let token;
   while((token=tags.exec(xml))){
     const raw=token[0];
     if(raw.startsWith("<?")||raw.startsWith("<!"))continue;
@@ -122,7 +122,7 @@ function sourcePositions(xml,parsed){
       }
       continue;
     }
-    const node=all[i++];
+    const node=walker.nextNode();
     if(!node||node.nodeName!==name)throw Error("No se pudo conservar la estructura del XML.");
     if(raw.endsWith("/>")){
       if(node.namespaceURI===SS&&node.localName==="Data"){
@@ -130,7 +130,7 @@ function sourcePositions(xml,parsed){
       }
     }else stack.push({name,node,after:tags.lastIndex});
   }
-  if(i!==all.length||stack.length)throw Error("No se pudo conservar la estructura del XML.");
+  if(walker.nextNode()||stack.length)throw Error("No se pudo conservar la estructura del XML.");
   return offsets;
 }
 function changeData(node,next){
@@ -225,7 +225,7 @@ $("file").onchange=async e=>{
   if(dirty&&!confirm("¿Descartar los cambios que no has guardado?"))return;
   $("file").disabled=true;
   try{
-    if(f.size>30*1024*1024)throw Error("El límite de esta versión es 30 MB por XML.");
+    if(f.size>48*1024*1024)throw Error("El límite de esta versión es 48 MiB por XML.");
     const xml=decode(await f.arrayBuffer());
     const parsed=parseXML(xml);
     const next=elements(parsed.documentElement,"Worksheet");
