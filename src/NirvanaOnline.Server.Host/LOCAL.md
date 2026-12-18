@@ -29,6 +29,18 @@ Mapa: `.` tierra, `s` camino, `#` roca, `~` agua. Las coordenadas empiezan en ce
 
 El servidor aplica colisiones, distancia del combate, enfriamientos, botín y recompensa. El navegador solo envía intenciones. Se sincroniza por HTTP; no hay zonas remotas, economía, cuentas públicas, IA de persecución ni PvP. No se ha conectado el importador de XML a esta prealfa: `world.json` no es una conversión de esos archivos.
 
+## Texturas locales de terreno
+
+Valle del Alba puede dibujar el suelo con archivos que tengas en tu PC. No requiere cambiar `world.json`, ni subir los archivos al repositorio o a un servicio externo.
+
+1. Crea `textures-local` dentro de `src/NirvanaOnline.Server.Host`, junto a `world.json`, o apunta `NIRVANA_TEXTURES` a una carpeta externa.
+2. Copia texturas de **terreno** que puedas usar y nómbralas `grass.dds` (pasto), `path.dds` (sendero), `rock.dds` (roca) y `water.dds` (agua). La extensión también puede ser `.png`, `.webp`, `.jpg` o `.jpeg`. Es suficiente añadir una; las demás conservan el dibujo provisional.
+3. Recarga la página. Debajo del mapa verás cuántas texturas cargaron y los nombres de las que no se pudieron abrir.
+
+Límites: 8 MiB por archivo y hasta 2048 × 2048 píxeles. DDS 2D: DXT1/3/5 y RGB/RGBA de 24/32 bits con canales de 8 bits. Para otro formato DDS o un recurso empaquetado como `.tmx`, usa una copia ya exportada a PNG; Nirvana no desempaqueta esos archivos. Si hay dos extensiones para un mismo nombre, se prefiere PNG, luego WebP, JPG, JPEG y por último DDS.
+
+`ClientRes1.xml` referencia recursos del cliente; una textura de arma, monstruo o personaje requiere su modelo y coordenadas UV, no es un sprite. Esta función no importa mapas ni modelos de Tantra, y solo cambia el aspecto del mapa 2D de Nirvana. La carpeta `textures-local` se ignora en Git y el servidor de prealfa sigue limitado a localhost.
+
 ## Verificar
 
 ```bash

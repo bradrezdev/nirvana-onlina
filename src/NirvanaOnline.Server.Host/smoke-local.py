@@ -24,11 +24,16 @@ def run():
         config["enemyTypes"][0]["drop"] = "Botín de prueba"
         config_path = Path(temp) / "world.json"
         config_path.write_text(json.dumps(config))
+        assets = Path(temp) / "textures"
+        assets.mkdir()
+        fake_dds = b"DDS " + bytes(124)
+        (assets / "grass.dds").write_bytes(fake_dds)
+        (assets / "rock.dds").touch()
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
         url = f"http://127.0.0.1:{port}"
-        env = {**os.environ, "NIRVANA_PORT": str(port), "NIRVANA_SAVE": str(save), "NIRVANA_WORLD": str(config_path), "Logging__LogLevel__Default": "Warning"}
+        env = {**os.environ, "NIRVANA_PORT": str(port), "NIRVANA_SAVE": str(save), "NIRVANA_WORLD": str(config_path), "NIRVANA_TEXTURES": str(assets), "Logging__LogLevel__Default": "Warning"}
 
         def req(path, data=None, key=None, expected=200, headers=None):
             h = dict(headers or {})
@@ -41,7 +46,7 @@ def run():
                 with urlopen(r, timeout=3) as response:
                     assert response.status == expected, (path, response.status, expected)
                     raw = response.read()
-                    return json.loads(raw) if response.headers["Content-Type"].startswith("application/json") else raw
+                    return json.loads(raw) if response.headers.get("Content-Type", "").startswith("application/json") else raw
             except HTTPError as e:
                 assert e.code == expected, (path, e.code, expected, e.read())
                 return None
@@ -70,6 +75,10 @@ def run():
         try:
             assert b"Valle del Alba" in req("/")
             assert req("/api/world")["name"] == "Test editable"
+            assert req("/api/terrain/grass") == fake_dds
+            assert req("/api/terrain/water", expected=204) == b""
+            req("/api/terrain/unknown", expected=404)
+            req("/api/terrain/rock", expected=422)
             req("/api/state", expected=401)
             req("/api/characters", {"name": "Cruce"}, expected=403, headers={"Origin": "https://example.test"})
             a = req("/api/characters", {"name": "Luz"})
