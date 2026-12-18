@@ -5,6 +5,8 @@ const ctx = canvas.getContext("2d");
 const tile = 34;
 let world, state, token, busy = false, held = null;
 const byType = new Map();
+const terrain = new Map();
+let backdrop;
 const storeKey = "nirvana.local.profiles.v1";
 function report(message) { $("status").textContent = message; }
 function getProfiles() {
@@ -58,14 +60,21 @@ function apply(next) {
 function draw() {
   if (!state) return;
   const colors = { ".": "#275044", s: "#685e43", "#": "#374747", "~": "#215468" };
-  world.map.forEach((row,y) => Array.from(row).forEach((c,x) => {
-    const a=x*tile, b=y*tile;
-    ctx.fillStyle=colors[c];ctx.fillRect(a,b,tile,tile);
-    if ((x*7+y*3)%5===0) {ctx.fillStyle="#ffffff10";ctx.fillRect(a+4,b+10,2,6);ctx.fillRect(a+8,b+14,2,5);}
-    ctx.strokeStyle="#08192331";ctx.strokeRect(a+.5,b+.5,tile,tile);
-    if(c==="#"){ctx.fillStyle="#87948e60";ctx.fillRect(a+6,b+8,tile-12,tile-15);}
-    if(c==="~"){ctx.fillStyle="#7bbed945";ctx.fillRect(a+7,b+16,tile-14,2);}
-  }));
+  if (!backdrop) {
+    backdrop=document.createElement("canvas");
+    backdrop.width=canvas.width;backdrop.height=canvas.height;
+    const layer=backdrop.getContext("2d");
+    world.map.forEach((row,y) => Array.from(row).forEach((c,x) => {
+      const a=x*tile, b=y*tile;
+      layer.fillStyle=colors[c];layer.fillRect(a,b,tile,tile);
+      if (terrain.has(c)) {layer.drawImage(terrain.get(c),a,b,tile,tile);return;}
+      if ((x*7+y*3)%5===0) {layer.fillStyle="#ffffff10";layer.fillRect(a+4,b+10,2,6);layer.fillRect(a+8,b+14,2,5);}
+      layer.strokeStyle="#08192331";layer.strokeRect(a+.5,b+.5,tile,tile);
+      if(c==="#"){layer.fillStyle="#87948e60";layer.fillRect(a+6,b+8,tile-12,tile-15);}
+      if(c==="~"){layer.fillStyle="#7bbed945";layer.fillRect(a+7,b+16,tile-14,2);}
+    }));
+  }
+  ctx.drawImage(backdrop,0,0);
   const drawActor=(actor,name,color,mark,health,offset=0)=>{
     const x=(actor.x+.5)*tile+offset, y=(actor.y+.5)*tile;
     ctx.fillStyle="#121f25";ctx.beginPath();ctx.arc(x,y,13,0,Math.PI*2);ctx.fill();
@@ -150,6 +159,12 @@ setInterval(async()=>{
     world.enemyTypes.forEach(t=>byType.set(t.id,t));
     $("zone").textContent=world.name;canvas.width=world.map[0].length*tile;canvas.height=world.map.length*tile;
     profileButtons();
+    void NirvanaTerrain.load().then(({images,errors})=>{
+      for(const [key,value] of images)terrain.set(key,value);
+      const status=images.size?"Texturas locales: "+images.size+"/4.":"Terreno provisional: sin texturas locales.";
+      $("terrain-note").textContent=status+(errors.length?" No se pudo abrir: "+errors.join(", ")+".":"");
+      backdrop=null;draw();
+    });
     const active=sessionStorage.getItem("nirvana.active");
     if(active)await enter(active);
   }catch(err){report("No se pudo abrir el mundo local: "+err.message);}

@@ -16,6 +16,7 @@ var root = builder.Environment.ContentRootPath;
 var worldPath = builder.Configuration["NIRVANA_WORLD"] ?? Path.Combine(root, "world.json");
 var savePath = builder.Configuration["NIRVANA_SAVE"] ?? Path.Combine(root, "saves", "characters.json");
 var game = new LocalWorld(worldPath, savePath);
+var texturePath = builder.Configuration["NIRVANA_TEXTURES"] ?? Path.Combine(root, "textures-local");
 var app = builder.Build();
 app.Use(async (context, next) =>
 {
@@ -45,6 +46,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 
 app.MapGet("/api/world", () => game.Definition);
+app.MapGet("/api/terrain/{slot}", (string slot) => TerrainTextures.Read(texturePath, slot));
 app.MapPost("/api/characters", (CreateCharacter request) => Reply(() => game.Create(request.Name)));
 app.MapGet("/api/state", (HttpContext ctx) => Reply(() => game.State(Token(ctx))));
 app.MapPost("/api/actions", (HttpContext ctx, GameAction action) => Reply(() => game.Act(Token(ctx), action)));
