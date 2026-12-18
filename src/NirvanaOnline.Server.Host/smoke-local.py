@@ -24,6 +24,8 @@ def run():
         config["enemyTypes"][0]["drop"] = "Botín de prueba"
         config_path = Path(temp) / "world.json"
         config_path.write_text(json.dumps(config))
+        jina = Path(temp) / "invalid-terrain.hpk"
+        jina.write_bytes(b"This is not an HPK archive.")
         assets = Path(temp) / "textures"
         assets.mkdir()
         fake_dds = b"DDS " + bytes(124)
@@ -33,7 +35,7 @@ def run():
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
         url = f"http://127.0.0.1:{port}"
-        env = {**os.environ, "NIRVANA_PORT": str(port), "NIRVANA_SAVE": str(save), "NIRVANA_WORLD": str(config_path), "NIRVANA_TEXTURES": str(assets), "Logging__LogLevel__Default": "Warning"}
+        env = {**os.environ, "NIRVANA_PORT": str(port), "NIRVANA_SAVE": str(save), "NIRVANA_WORLD": str(config_path), "NIRVANA_TEXTURES": str(assets), "NIRVANA_JINA_TERRAIN": str(jina), "Logging__LogLevel__Default": "Warning"}
 
         def req(path, data=None, key=None, expected=200, headers=None):
             h = dict(headers or {})
@@ -75,6 +77,9 @@ def run():
         try:
             assert b"Valle del Alba" in req("/")
             assert req("/api/world")["name"] == "Test editable"
+            assert req("/api/terrain/jina")["available"] is False
+            assert req("/api/terrain/jina")["error"]
+            req("/api/terrain/jina/0", expected=404)
             assert req("/api/terrain/grass") == fake_dds
             assert req("/api/terrain/water", expected=204) == b""
             req("/api/terrain/unknown", expected=404)

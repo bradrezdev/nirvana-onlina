@@ -73,5 +73,27 @@ window.NirvanaTerrain = (() => {
     return {images:new Map(result.filter(r=>r.image).map(r=>[r.tile,r.image])),
       errors:result.flatMap(r=>r.error?[r.error]:[])};
   }
-  return {decodeDds,load};
+  async function loadJina(){
+    let tiles=[];
+    try{
+      const manifest=await fetch("/api/terrain/jina",{cache:"no-store",signal:AbortSignal.timeout(7000)});
+      if(!manifest.ok)throw Error("No se pudo consultar el paquete de Jina1st.");
+      const info=await manifest.json();
+      if(!info.available)return {error:info.error};
+      const jobs=Array.from({length:16},async (_,i)=>{
+        const response=await fetch("/api/terrain/jina/"+i,{cache:"no-store",signal:AbortSignal.timeout(12000)});
+        if(!response.ok)throw Error("Falta una sección de Jina1st.");
+        return createImageBitmap(decodeDds(await response.arrayBuffer()));
+      });
+      const results=await Promise.allSettled(jobs);
+      tiles=results.flatMap(r=>r.status==="fulfilled"?[r.value]:[]);
+      if(tiles.length!==16)throw Error("No se pudo cargar completo el terreno de Jina1st.");
+      const atlas=document.createElement("canvas");atlas.width=atlas.height=2048;
+      const ctx=atlas.getContext("2d");
+      for(const [i,tile] of tiles.entries())ctx.drawImage(tile,(i%4)*512,Math.floor(i/4)*512);
+      return {atlas};
+    }catch(err){return {error:err.message||"No se pudo abrir el terreno de Jina1st."};}
+    finally{for(const tile of tiles)tile.close();}
+  }
+  return {decodeDds,load,loadJina};
 })();
