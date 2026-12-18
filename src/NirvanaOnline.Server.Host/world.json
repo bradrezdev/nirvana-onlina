@@ -1,0 +1,97 @@
+{
+  "name": "Valle del Alba",
+  "map": [
+    "##############################",
+    "#..........ss................#",
+    "#..........ss................#",
+    "#..........ss......~~~~......#",
+    "#...#....#.ss......~~~~......#",
+    "#..........ss......~~~~...#..#",
+    "#..........ss......~~~~......#",
+    "#ssssssssssssssssssssssssssss#",
+    "#ssssssssssssssssssssssssssss#",
+    "#..........ss................#",
+    "#....~~~~..ss................#",
+    "#....~~~~..ss..#.............#",
+    "#....~~~~..ss..#.............#",
+    "#..........ss..#.............#",
+    "#......#...ss............#...#",
+    "#..........ss................#",
+    "#..........ss................#",
+    "##############################"
+  ],
+  "start": {
+    "x": 3,
+    "y": 7
+  },
+  "rules": {
+    "startingHealth": 40,
+    "attack": 7,
+    "xpPerLevel": 20,
+    "levelHealth": 6,
+    "moveDelayMs": 130,
+    "attackDelayMs": 460,
+    "respawnSeconds": 7
+  },
+  "enemyTypes": [
+    {
+      "id": "sprig",
+      "name": "Brote errante",
+      "health": 12,
+      "attack": 3,
+      "xp": 8,
+      "drop": "Semilla de ámbar"
+    },
+    {
+      "id": "sentinel",
+      "name": "Centinela de sal",
+      "health": 25,
+      "attack": 6,
+      "xp": 16,
+      "drop": "Fragmento de sal"
+    }
+  ],
+  "enemies": [
+    {
+      "id": "brote-a",
+      "type": "sprig",
+      "x": 8,
+      "y": 7
+    },
+    {
+      "id": "brote-b",
+      "type": "sprig",
+      "x": 10,
+      "y": 5
+    },
+    {
+      "id": "brote-c",
+      "type": "sprig",
+      "x": 13,
+      "y": 9
+    },
+    {
+      "id": "centinela-a",
+      "type": "sentinel",
+      "x": 18,
+      "y": 10
+    },
+    {
+      "id": "centinela-b",
+      "type": "sentinel",
+      "x": 25,
+      "y": 9
+    }
+  ],
+  "quest": {
+    "name": "Semillas del valle",
+    "npcName": "Iria, guardiana",
+    "npc": {
+      "x": 5,
+      "y": 7
+    },
+    "target": "sprig",
+    "required": 2,
+    "rewardXp": 14
+  }
+}

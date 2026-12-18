@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nirvana Online · Valle del Alba</title>
+<link rel="stylesheet" href="/game.css">
+<script defer src="/game.js"></script>
+</head>
+<body><main>
+<header><div><p class="label">Nirvana Online / Prealfa local</p><h1 id="zone">Valle del Alba</h1></div><span id="online" class="badge">Juego local</span></header>
+<section id="welcome" class="card">
+<h2>Entra al valle</h2><p>Crea un personaje para explorar el valle o retoma uno guardado en este navegador.</p>
+<form id="join"><label for="name">Nombre del personaje</label><div class="line"><input id="name" minlength="2" maxlength="20" required autocomplete="off"><button>Entrar al valle</button></div></form>
+<div id="profiles"></div><p>Abre otra pestaña y crea un personaje distinto para probar la partida compartida.</p>
+</section>
+<div id="game" class="layout" hidden>
+<section class="map-card"><canvas id="map" role="img" aria-label="Mapa del Valle del Alba: senderos, guardiana y enemigos"></canvas>
+<div class="controls" aria-label="Controles">
+<div class="move"><button data-dir="up" aria-label="Mover arriba">↑</button><button data-dir="left" aria-label="Mover izquierda">←</button><button data-dir="down" aria-label="Mover abajo">↓</button><button data-dir="right" aria-label="Mover derecha">→</button></div>
+<div class="line actions"><button id="attack">Atacar</button><button id="quest">Hablar</button></div>
+</div>
+<p class="hint">Usa WASD o flechas. Espacio para atacar, E para hablar. Toca un enemigo cercano para atacarlo.</p>
+</section>
+<aside>
+<section class="card"><p class="label">Personaje</p><h2 id="player"></h2><p id="stats"></p><label for="health">Salud</label><progress id="health" aria-label="Salud"></progress></section>
+<section class="card"><p class="label">Misión</p><h2 id="questName"></h2><p id="objective"></p></section>
+<section class="card"><p class="label">Bolsa</p><ul id="bag"></ul></section>
+<button id="leave" class="secondary">Cambiar personaje</button>
+</aside></div>
+<p id="status" role="status" aria-live="polite"></p>
+</main></body></html>
