@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline';">
+<title>Nirvana · Editor XML</title>
+<style>
+:root{font:16px/1.5 system-ui,sans-serif;color:#172437;background:#eef2f8}*{box-sizing:border-box}
+body{margin:0}main{max-width:1180px;margin:auto;padding:clamp(16px,4vw,48px)}
+h1,h2,p{margin:0}h1{font-size:clamp(27px,4vw,42px);line-height:1.15}h2{font-size:19px}
+header{margin-bottom:24px}.brand{color:#315995;font-size:13px;font-weight:750;letter-spacing:.15em;text-transform:uppercase}
+.subtle,small{color:#4b5d73}section{margin:12px 0;background:white;border:1px solid #dce5f1;border-radius:18px;padding:16px}
+.bar{display:flex;flex-wrap:wrap;align-items:end;gap:12px}.bar>label{flex:1 1 210px}
+label{display:grid;gap:4px;font-size:14px;font-weight:650}input,select,button,textarea{font:inherit;color:inherit}
+input,select,textarea{padding:8px;border:1px solid #aab9ce;border-radius:9px;min-width:0;max-width:100%;background:#fff}
+textarea{width:100%;min-height:90px;resize:vertical;white-space:pre-wrap}input[type=file]{width:100%}
+button{border:1px solid #8ba2c1;background:white;border-radius:999px;padding:7px 14px;font-weight:650;cursor:pointer}
+button.primary{background:#163969;color:white;border-color:#163969}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #2362ae;outline-offset:2px}
+.table{overflow:auto;max-height:56vh;margin:12px 0}table{border-collapse:separate;border-spacing:0;min-width:100%;font-size:14px}
+th,td{text-align:left;border-bottom:1px solid #e4e9f1;padding:5px 8px;max-width:280px;min-width:96px}
+th{position:sticky;top:0;background:#edf3fc;z-index:1}th:first-child,td:first-child{min-width:54px}
+td button{display:block;width:100%;text-align:left;border:0;border-radius:6px;padding:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#f4f7fc;font-weight:500}
+td button:hover{background:#e2eeff}td small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+dialog{border:1px solid #dce5f1;border-radius:18px;padding:22px;width:min(90vw,530px);color:inherit;box-shadow:0 20px 60px #15294544}
+dialog::backdrop{background:#17243770}dialog form{display:grid;gap:14px}#message,#editError{margin-top:8px;min-height:24px}[data-error=true]{color:#a0162d}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><p class="brand">Nirvana Online</p><h1>Editor de XML de Tantra</h1><p class="subtle">Edita las hojas de un archivo SpreadsheetML 2003. Todo ocurre en tu navegador.</p></header>
+<section>
+<div class="bar"><label>Archivo XML de origen<input id="file" type="file" accept=".xml,text/xml,application/xml"></label><button id="download" class="primary" disabled>Guardar copia XML</button></div>
+<p id="message" role="status">Abre un XML como TantraParam.xml para comenzar. El original no se sobrescribe.</p>
+</section>
+<section id="work" hidden>
+<div class="bar"><label>Hoja<select id="sheet"></select></label><label>Buscar en esta hoja<input id="query" type="search" placeholder="ID, nombre u otro valor"></label></div>
+<div class="table" tabindex="0" role="region" aria-label="Datos de la hoja"><table><thead id="head"></thead><tbody id="body"></tbody></table></div>
+<div class="bar"><button id="prev">Anterior</button><button id="next">Siguiente</button><small id="info" aria-live="polite"></small></div>
+</section>
+</main>
+<dialog id="editor" aria-labelledby="title">
+<form id="editForm">
+<h2 id="title">Editar celda</h2><p id="where" class="subtle"></p>
+<label>Valor<textarea id="value" spellcheck="false"></textarea></label>
+<p id="editError" role="alert" data-error="true"></p>
+<div class="bar"><button type="button" id="cancel">Cancelar</button><button class="primary">Aplicar cambio</button></div>
+</form>
+</dialog>
+<script>
+"use strict";
+const SS="urn:schemas-microsoft-com:office:spreadsheet";
+const $=id=>document.getElementById(id);
+const elements=(n,name)=>Array.from(n.children).filter(e=>e.namespaceURI===SS&&e.localName===name);
+const attr=(n,name)=>n.getAttributeNS(SS,name);
+const data=c=>elements(c,"Data")[0];
+const value=c=>data(c)?.textContent??"";
+const PAGE=35;
+let doc, sheets=[], fileName="", dirty=0, rows=[], filtered=[], page=0, pending, timer;
+
+function parseXML(source){
+  if (/<!DOCTYPE\b/i.test(source.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g,""))) throw Error("No se admiten documentos con DOCTYPE.");
+  const parsed=new DOMParser().parseFromString(source,"application/xml");
+  if(parsed.getElementsByTagNameNS("http://www.mozilla.org/newlayout/xml/parsererror.xml","parsererror").length || parsed.documentElement?.localName==="parsererror") throw Error("El archivo no es XML válido.");
+  if(parsed.documentElement?.namespaceURI!==SS||parsed.documentElement.localName!=="Workbook") throw Error("El archivo no es un libro SpreadsheetML 2003.");
+  return parsed;
+}
+function decode(buffer){
+  const b=new Uint8Array(buffer);
+  const guess=(b[0]===255&&b[1]===254)||(b[0]===60&&b[1]===0)?"utf-16le":(b[0]===254&&b[1]===255)||(b[0]===0&&b[1]===60)?"utf-16be":"utf-8";
+  const prefix=new TextDecoder(guess).decode(b.slice(0,512));
+  const declared=prefix.match(/^<\?xml[^>]*\bencoding\s*=\s*["']([^"']+)["']/i)?.[1];
+  const encoding=guess.startsWith("utf-16")?guess:(declared||guess);
+  try{return new TextDecoder(encoding,{fatal:true}).decode(b);}
+  catch{throw Error("No se pudo leer la codificación del XML: "+encoding+".");}
+}
+function indexAttribute(el){const n=Number(attr(el,"Index"));return Number.isSafeInteger(n)&&n>0?n:null;}
+function workbookRows(table){
+  let rowNumber=1;
+  return elements(table,"Row").map(row=>{
+    rowNumber=indexAttribute(row)??rowNumber;
+    let col=1;
+    const cells=new Map();
+    for(const c of elements(row,"Cell")){
+      col=indexAttribute(c)??col;
+      cells.set(col,c);
+      const merge=Number(attr(c,"MergeAcross"));
+      col+=1+(Number.isSafeInteger(merge)&&merge>0?merge:0);
+    }
+    return {number:rowNumber++,cells};
+  });
+}
+function editable(c){
+  const d=data(c);
+  return !!d&&!c.hasAttributeNS(SS,"Formula")&&["String","Number","Boolean"].includes(attr(d,"Type"))&&Array.from(d.childNodes).every(n=>n.nodeType===3);
+}
+function validate(c,s){
+  if(s.match(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/u)||(typeof s.isWellFormed==="function"&&!s.isWellFormed())) throw Error("El valor tiene caracteres que XML no admite.");
+  const t=attr(data(c),"Type");
+  if(t==="Number"&&(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(s)||!Number.isFinite(Number(s)))) throw Error("Escribe un número válido. Usa punto para los decimales.");
+  if(t==="Boolean"&&!/^[01]$/.test(s)) throw Error("Escribe 0 o 1.");
+}
+function sameXML(a,b){
+  if(!b||a.nodeType!==b.nodeType)return false;
+  if(a.nodeType===1){
+    if(a.namespaceURI!==b.namespaceURI||a.localName!==b.localName)return false;
+    for(const x of a.attributes)if(b.getAttributeNS(x.namespaceURI,x.localName)!==x.value)return false;
+    for(const x of b.attributes)if(x.namespaceURI!=="http://www.w3.org/2000/xmlns/"&&a.getAttributeNS(x.namespaceURI,x.localName)!==x.value)return false;
+  }else if(a.nodeName!==b.nodeName||a.nodeValue!==b.nodeValue)return false;
+  return a.childNodes.length===b.childNodes.length&&Array.from(a.childNodes).every((n,i)=>sameXML(n,b.childNodes[i]));
+}
+function exportXML(parsed){
+  const source=new XMLSerializer().serializeToString(parsed).replace(/^<\?xml\b[^?]*\?>\s*/i,"");
+  const output='<?xml version="1.0" encoding="UTF-8"?>\n'+source;
+  if(!sameXML(parsed,parseXML(output))) throw Error("La copia no conservó la estructura del libro. No se descargó.");
+  return output;
+}
+function status(text,error=false){$("message").textContent=text;$("message").dataset.error=String(error);}
+function render(){
+  const visible=filtered.slice(page*PAGE,(page+1)*PAGE);
+  const header=rows[0]?.cells??new Map();
+  const columns=[...new Set([...header.keys(),...visible.flatMap(r=>[...r.cells.keys()])])].sort((a,b)=>a-b);
+  $("head").replaceChildren();$("body").replaceChildren();
+  const th=$("head").insertRow();
+  for(const label of ["Fila",...columns.map(c=>value(header.get(c)??document.createElement("span"))||"Columna "+c)]){
+    const cell=document.createElement("th");cell.scope="col";cell.textContent=label;th.append(cell);
+  }
+  for(const row of visible){
+    const tr=$("body").insertRow();tr.insertCell().textContent=row.number;
+    for(const col of columns){
+      const c=row.cells.get(col),td=tr.insertCell();
+      if(!c)continue;
+      if(editable(c)){
+        const b=document.createElement("button");
+        b.textContent=value(c)||"Vacío";b.title=value(c);
+        b.setAttribute("aria-label","Editar fila "+row.number+", columna "+col+": "+b.textContent);
+        b.onclick=()=>startEdit(c,row.number,value(header.get(col)??document.createElement("span"))||"Columna "+col,b);
+        td.append(b);
+      }else{
+        const t=document.createElement("small");t.textContent=value(c)||"—";t.title=(c.hasAttributeNS(SS,"Formula")?"Fórmula · ":"Solo lectura · ")+value(c);td.append(t);
+      }
+    }
+  }
+  $("prev").disabled=page===0;$("next").disabled=(page+1)*PAGE>=filtered.length;
+  $("info").textContent=filtered.length?((page*PAGE+1)+"–"+Math.min((page+1)*PAGE,filtered.length)+" de "+filtered.length+" filas"):"No hay filas para mostrar.";
+}
+function search(reset=true){
+  const q=$("query").value.trim().toLocaleLowerCase();
+  filtered=rows.slice(1).filter(r=>!q||Array.from(r.cells.values()).some(c=>value(c).toLocaleLowerCase().includes(q)));
+  page=reset?0:Math.min(page,Math.max(0,Math.ceil(filtered.length/PAGE)-1));render();
+}
+function showSheet(){
+  const table=elements(sheets[Number($("sheet").value)],"Table")[0];
+  rows=table?workbookRows(table):[];$("query").value="";search();
+}
+function startEdit(c,row,label,button){
+  pending={c,button};$("where").textContent="Fila "+row+" · "+label;
+  $("value").value=value(c);$("editError").textContent="";$("editor").showModal();$("value").focus();
+}
+$("editor").addEventListener("close",()=>{if(pending?.button.isConnected)pending.button.focus();pending=null;});
+$("cancel").onclick=()=>$("editor").close();
+$("editForm").onsubmit=e=>{
+  e.preventDefault();if(!pending)return;
+  const {c}=pending,s=$("value").value;
+  try{
+    if(s!==value(c)){validate(c,s);data(c).textContent=s;dirty++;status(dirty+" cambios aplicados en «"+fileName+"». Guarda una copia para conservarlos.");}
+    $("editor").close();search(false);$("query").focus();
+  }catch(err){$("editError").textContent=err.message;}
+};
+$("query").oninput=()=>{clearTimeout(timer);timer=setTimeout(search,100);};
+$("sheet").onchange=showSheet;
+$("prev").onclick=()=>{page--;render();};$("next").onclick=()=>{page++;render();};
+$("file").onchange=async e=>{
+  const f=e.target.files?.[0];e.target.value="";if(!f)return;
+  if(dirty&&!confirm("¿Descartar los cambios que no has guardado?"))return;
+  $("file").disabled=true;
+  try{
+    if(f.size>30*1024*1024)throw Error("El límite de esta versión es 30 MB por XML.");
+    const parsed=parseXML(decode(await f.arrayBuffer()));
+    const next=elements(parsed.documentElement,"Worksheet");
+    if(!next.length)throw Error("El libro no contiene hojas.");
+    clearTimeout(timer);doc=parsed;sheets=next;fileName=f.name;dirty=0;
+    $("sheet").replaceChildren(...sheets.map((s,i)=>new Option(attr(s,"Name")||"Hoja "+(i+1),i)));
+    $("work").hidden=false;$("download").disabled=false;showSheet();
+    status("«"+fileName+"»: "+sheets.length+" hojas. Selecciona una celda para editarla.");
+  }catch(err){status(err.message,true);}
+  finally{$("file").disabled=false;}
+};
+$("download").onclick=()=>{
+  if(!doc)return;
+  try{
+    const url=URL.createObjectURL(new Blob([exportXML(doc)],{type:"application/xml;charset=utf-8"}));
+    const a=document.createElement("a");a.href=url;a.download=fileName.replace(/\.xml$/i,"")+"-editado.xml";
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    dirty=0;status("Copia XML generada. El archivo original sigue intacto.");
+  }catch(err){status(err.message,true);}
+};
+window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue="";}});
+</script>
+</body>
+</html>
