@@ -39,3 +39,7 @@ publish/
 .DS_Store
 Thumbs.db
 ._*
+
+# Supabase CLI workspace files
+supabase/.temp/
+supabase/.branches/
