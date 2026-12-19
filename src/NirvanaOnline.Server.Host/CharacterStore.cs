@@ -48,6 +48,19 @@ internal sealed class SupabaseCharacterStore(HttpClient client, string secret) :
         return request;
     }
 
+    private sealed record TechniqueRow(WeaponTechnique Definition);
+
+    public async Task<TechniqueBook> LoadTechniques()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get,"rest/v1/nirvana_weapon_techniques?select=definition&order=display_order&limit=100");
+        request.Headers.Add("apikey",secret);
+        using var response = await client.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        var entries = await response.Content.ReadFromJsonAsync<TechniqueRow[]>(WorldDefinition.Json)
+            ?? throw new InvalidDataException("No weapon techniques in Supabase.");
+        return new(entries.Select(entry=>entry.Definition).ToArray());
+    }
+
     public async Task<Character[]> Load()
     {
         var results = new List<Character>();

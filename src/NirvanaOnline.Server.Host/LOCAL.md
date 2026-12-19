@@ -11,7 +11,7 @@ cd src/NirvanaOnline.Server.Host
 dotnet run
 ```
 
-Abre **http://127.0.0.1:5080**. Crea un personaje y habla con Iria, cerca del punto de entrada. Abre una segunda pestaña y crea otro personaje para ver ambos en el valle. Si la pestaña ya muestra el mismo personaje, usa «Cambiar personaje». WASD/flechas o botones para moverte; Espacio para atacar, Q para usar la habilidad de tu clase y E para hablar. También puedes tocar un enemigo para atacarlo.
+Abre **http://127.0.0.1:5080**. Crea un personaje y habla con Iria, cerca del punto de entrada. Abre una segunda pestaña y crea otro personaje para ver ambos en el valle. Si la pestaña ya muestra el mismo personaje, usa «Cambiar personaje». WASD/flechas o botones para moverte; Espacio para atacar, Q para usar la habilidad de tu clase, R para tu técnica de arma y E para hablar. También puedes tocar un enemigo para atacarlo.
 
 El navegador conserva la llave de cada personaje en este origen (mismo puerto y host). El servidor conserva los personajes en `saves/characters.json`. Si se borran las llaves del navegador, no hay recuperación en esta prealfa. Copia la carpeta `saves` con el servidor detenido para conservar una copia local. Los enemigos se reinician al reiniciar el servidor.
 
@@ -31,6 +31,8 @@ Elige altura, peinado y tono de piel. No influyen en combate. Hay ocho clases y 
 | Invocador | **Llamar al familiar:** el espíritu potencia tus próximos dos golpes acertados, incluso con espada o guantes. |
 
 Empiezas con 4 puntos libres y ganas 2 por nivel. Salud suma 3 de vida máxima por punto; fuerza potencia la espada y habilidades físicas; agilidad potencia guantes y arco y mejora la evasión y el acierto contra enemigos que esquivan; intelecto potencia bastón, magia, curación y al familiar. El daño y las bonificaciones tienen rendimientos decrecientes después de 10 en un atributo, la evasión se limita al 30 % y ninguna estadística supera 30 puntos. Estos son valores iniciales de prealfa, no balance competitivo validado. Roca y agua bloquean ataques a distancia.
+
+Consulta la [guía de técnicas de arma, TP y parámetros](../../docs/nirvana-combat.md).
 
 ## Editar y extender
 

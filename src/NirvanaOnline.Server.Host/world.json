@@ -49,7 +49,12 @@
       "attack": 6,
       "xp": 16,
       "drop": "Fragmento de sal",
-      "evasion": 18
+      "evasion": 18,
+      "tp": 30,
+      "defense": 1,
+      "resistance": 20,
+      "magic": true,
+      "control": "root"
     }
   ],
   "enemies": [

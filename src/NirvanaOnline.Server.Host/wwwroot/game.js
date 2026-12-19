@@ -10,6 +10,7 @@ const positions = new Map();
 const statLabels = {health:"Salud",strength:"Fuerza",agility:"Agilidad",intellect:"Intelecto"};
 let catalog, revision = 0, activePoll = false, hosted = false, accountProfiles = [];
 const attributeRows = new Map();
+let selectedEnemy = null, configuredTechniques = "";
 let frame = 0;
 let world, state, token, busy = false, held = null;
 const byType = new Map();
@@ -55,7 +56,7 @@ async function api(path, data, key = token) {
   return response.json();
 }
 function showLogin(message="") {
-  token=null;state=null;held=null;revision++;positions.clear();accountProfiles=[];
+  token=null;state=null;held=null;selectedEnemy=null;revision++;positions.clear();accountProfiles=[];
   $("welcome").hidden=true;$("game").hidden=true;$("sign-out").hidden=true;
   $("account").hidden=false;$("online").textContent="En línea";
   report(message);
@@ -110,14 +111,34 @@ function apply(next) {
   }
   for(const id of positions.keys()) if(id!==self.id&&!players.some(p=>p.id===id)) positions.delete(id);
   const vocation = catalog.vocations.find(item=>item.id===self.vocation);
-  const weapon = catalog.weapons.find(item=>item.id===self.weapon);
+  const t = catalog.techniques.find(item=>item.id===self.technique);
+  const loadout = self.vocation+":"+self.tradition;
+  if(configuredTechniques!==loadout){
+    techniqueOptions("train-technique",self,self.technique);
+    configuredTechniques=loadout;
+  }
+  $("train-technique").value=self.technique;
+  const skillTime=Math.ceil(self.techniqueReadyInMs/1000);
+  $("weapon-skill").textContent=t.name + (skillTime?" · "+skillTime+" s":"");
+  $("weapon-skill").title=t.description;
+  $("weapon-skill").disabled=skillTime>0 || self.tp<t.cost;
+  $("technique-description").textContent=t.name+" · "+t.cost+" TP. "+t.description;
+  $("tp").max=self.tpMax;$("tp").value=self.tp;
+  $("tp").previousElementSibling.textContent="TP "+self.tp+"/"+self.tpMax;
+  const statuses=self.effects.map(effect=>{
+    const name=catalog.techniques.find(t=>t.id===effect.id)?.name??effect.id;
+    return name+" "+Math.ceil(effect.remainingMs/1000)+" s";
+  });
+  $("active-effects").textContent=statuses.join(" · ");
+  $("active-effects").hidden=statuses.length===0;
+  if(selectedEnemy&&!state.enemies.some(enemy=>enemy.id===selectedEnemy))selectedEnemy=null;
   $("equipped").value = self.weapon; $("block").checked = self.shield;
   $("train-vocation").value = self.vocation; $("training").hidden = !self.canTrain;
   $("points").textContent = self.points + (self.points===1?" punto disponible":" puntos disponibles");
   const cooldown = Math.ceil(self.skillReadyInMs/1000);
   $("skill").textContent = vocation.skill + (cooldown?" · "+cooldown+" s":"");
   $("skill").title = vocation.description; $("skill").disabled = cooldown>0;
-  $("combat-stats").textContent = "Daño "+self.attackPower+" · Evasión "+self.evasion+"% · Alcance "+weapon.range;
+  $("combat-stats").textContent = "Daño "+self.attackPower+" · Evasión "+self.evasion+"% · Alcance "+self.range+" · Acierto "+self.parameters.accuracy+"%";
   for(const [id,{value,button}] of attributeRows){
     value.textContent = self.attributes[id];
     button.disabled = self.points<=0 || self.attributes[id]>=catalog.statCap;
@@ -204,6 +225,8 @@ function draw() {
     }
     ctx.restore();
     const cx=x+tile/2;
+    if(enemy&&actor.effects?.length){ctx.fillStyle="#ffdb9a";ctx.fillRect(cx-2,y-14,4,4);}
+    if(enemy&&actor.id===selectedEnemy){ctx.strokeStyle="#eacf91";ctx.strokeRect(x+.5,y-1.5,tile-1,tile-1);}
     ctx.textAlign="center";ctx.font="bold 10px system-ui";ctx.lineWidth=3;ctx.strokeStyle="#142126";
     ctx.strokeText(name,cx,y-4);ctx.fillStyle=color;ctx.fillText(name,cx,y-4);
     if(mark){ctx.strokeText(mark,cx,y-15);ctx.fillText(mark,cx,y-15);}
@@ -215,6 +238,29 @@ function draw() {
 }
 function appearance() {
   return Object.fromEntries(["height","hair","skin"].map(key=>[key,Number($(key).value)]));
+}
+function techniqueOptions(id,actor,initial){
+  const groups=new Map(),el=$(id);
+  for(const t of catalog.techniques){
+    const available=t.affinity==="any" || (t.affinity==="mage"&&actor.vocation==="hechicero")
+      || (t.affinity==="tank"&&actor.vocation==="tanque") || (t.affinity==="venom"&&actor.tradition!=="libre");
+    if(!available)continue;
+    if(!groups.has(t.category)){
+      const group=document.createElement("optgroup");group.label=t.category;groups.set(t.category,group);
+    }
+    groups.get(t.category).append(new Option(t.name,t.id));
+  }
+  el.replaceChildren(...groups.values());
+  el.value=[...el.options].some(option=>option.value===initial)?initial:"push";
+}
+function starterOptions(){
+  techniqueOptions("starter-technique",{vocation:$("vocation").value,tradition:$("tradition").value},
+    $("starter-technique").value||"push");
+  starterNote();
+}
+function starterNote(){
+  const t=catalog.techniques.find(t=>t.id===$("starter-technique").value);
+  if(t)$("starter-technique-note").textContent=t.description+" "+t.cost+" TP.";
 }
 function avatarPreview(){
   if(!catalog)return;
@@ -236,6 +282,12 @@ function options(id,items,initial){
 function setup(){
   for(const id of ["vocation","train-vocation"])options(id,catalog.vocations,"peleador");
   for(const id of ["weapon","equipped"])options(id,catalog.weapons,"espada");
+  options("tradition",catalog.traditions.map(id=>({id,name:id==="libre"?"Sin tradición":id[0].toUpperCase()+id.slice(1)})),"libre");
+  $("vocation").addEventListener("change",starterOptions);
+  $("tradition").addEventListener("change",starterOptions);
+  $("starter-technique").addEventListener("change",starterNote);
+  $("train-technique").onchange=()=>void action("technique",{target:$("train-technique").value});
+  starterOptions();
   for(const [id,name] of Object.entries(statLabels)){
     const row=document.createElement("div"), label=document.createElement("span"), value=document.createElement("b"),
       button=document.createElement("button");
@@ -276,23 +328,33 @@ function move(dir) { const [dx,dy]=directions[dir]; void action("move",{dx,dy});
 function attack(target, useSkill=false) {
   if(!state)return;
   const self=state.self, kind=useSkill?"skill":"attack";
-  const range=useSkill?catalog.vocations.find(v=>v.id===self.vocation).range
-    :catalog.weapons.find(v=>v.id===self.weapon).range;
+  const range=useSkill?catalog.vocations.find(v=>v.id===self.vocation).range : self.range;
   if(useSkill && (range===0 || self.vocation==="curador")){void action(kind);return;}
   const distance=e=>Math.abs(e.x-self.x)+Math.abs(e.y-self.y);
   const adjacent=state.enemies.filter(e=>distance(e)<=range).sort((a,b)=>distance(a)-distance(b))[0];
   if(target??adjacent?.id)void action(kind,{target:target??adjacent.id});
   else report("No hay enemigos a tu alcance.");
 }
+function useTechnique(){
+  if(!state||$("weapon-skill").disabled)return;
+  const t=catalog.techniques.find(t=>t.id===state.self.technique);
+  if(t.target==="self"){void action("weapon-skill");return;}
+  const self=state.self, distance=e=>Math.abs(e.x-self.x)+Math.abs(e.y-self.y);
+  const enemy=state.enemies.find(e=>e.id===selectedEnemy) ??
+    state.enemies.filter(e=>distance(e)<=t.reach).sort((a,b)=>distance(a)-distance(b))[0];
+  if(enemy)void action("weapon-skill",{target:enemy.id});
+  else report("No hay enemigos dentro del alcance de la técnica.");
+}
 $("join").addEventListener("submit",async e=>{
   e.preventDefault();if(busy||!world)return;busy=true;
-  try { const result=await api("characters",{name:$("name").value,vocation:$("vocation").value,appearance:appearance(),weapon:$("weapon").value,shield:$("shield").checked},null);saveProfile(result.state.self.name,result.token);await enter(result.token,result.state); }
+  try { const result=await api("characters",{name:$("name").value,vocation:$("vocation").value,appearance:appearance(),weapon:$("weapon").value,shield:$("shield").checked,tradition:$("tradition").value,technique:$("starter-technique").value},null);saveProfile(result.state.self.name,result.token);await enter(result.token,result.state); }
   catch(err){ report(err.message); }
   finally{busy=false;}
 });
-$("leave").onclick=()=>{if(busy)return;token=null;state=null;held=null;positions.clear();revision++;sessionStorage.removeItem("nirvana.active");$("game").hidden=true;$("welcome").hidden=false;$("online").textContent=hosted?"En línea":"Juego local";profileButtons();report("");$("name").focus();};
+$("leave").onclick=()=>{if(busy)return;token=null;state=null;held=null;selectedEnemy=null;positions.clear();revision++;sessionStorage.removeItem("nirvana.active");$("game").hidden=true;$("welcome").hidden=false;$("online").textContent=hosted?"En línea":"Juego local";profileButtons();report("");$("name").focus();};
 $("attack").onclick=()=>attack();
 $("skill").onclick=()=>attack(undefined,true);
+$("weapon-skill").onclick=useTechnique;
 $("quest").onclick=()=>void action("quest");
 for(const b of document.querySelectorAll("[data-dir]")) b.onclick=()=>move(b.dataset.dir);
 canvas.onclick=e=>{
@@ -300,14 +362,14 @@ canvas.onclick=e=>{
   const x=Math.floor(((e.clientX-bounds.left-canvas.clientLeft)*canvas.width/canvas.clientWidth+camera.x)/tile);
   const y=Math.floor(((e.clientY-bounds.top-canvas.clientTop)*canvas.height/canvas.clientHeight+camera.y)/tile);
   const target=state.enemies.find(p=>p.x===x&&p.y===y);
-  if(target)attack(target.id);
+  if(target){selectedEnemy=target.id;attack(target.id);}
   else if(world.quest.npc.x===x&&world.quest.npc.y===y)void action("quest");
 };
 window.addEventListener("keydown",e=>{
   if(!state||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName??""))return;
   const key=e.key.toLowerCase();const dir=keys[key];
   if(dir){e.preventDefault();if(held!==dir){held=dir;move(dir);}}
-  else if((key===" "&&e.target?.tagName!=="BUTTON")||key==="e"||key==="q"){e.preventDefault();if(!e.repeat){if(key===" ")attack();else if(key==="q"&&!$("skill").disabled)attack(undefined,true);else if(key==="e")void action("quest");}}
+  else if((key===" "&&e.target?.tagName!=="BUTTON")||key==="e"||key==="q"||key==="r"){e.preventDefault();if(!e.repeat){if(key===" ")attack();else if(key==="q"&&!$("skill").disabled)attack(undefined,true);else if(key==="r")useTechnique();else if(key==="e")void action("quest");}}
 });
 window.addEventListener("keyup",e=>{if(keys[e.key.toLowerCase()]===held)held=null;});
 window.addEventListener("blur",()=>held=null);

@@ -4,7 +4,7 @@ Una URL y un navegador para el jugador. Vercel publica `wwwroot` y reenvía `/ap
 
 ## Preparación
 
-1. Usa un Supabase exclusivo de Nirvana. La migración `20261219024400` ya está aplicada en `nirvana_db`; no la repitas ahí. Aplícala solo si preparas otro entorno exclusivo de Nirvana. En Auth configura la URL final del sitio y permite esa misma URL como redirección de confirmación; conserva la verificación por correo. Configura el envío de correo para las cuentas de prueba antes de abrir registros.
+1. Usa un Supabase exclusivo de Nirvana. Las migraciones `20261219024400` (personajes) y `20261219024958` (técnicas y parámetros) ya están aplicadas en `nirvana_db`; no las repitas ahí. Aplícalas en orden solo si preparas otro entorno exclusivo de Nirvana. En Auth configura la URL final del sitio y permite esa misma URL como redirección de confirmación; conserva la verificación por correo. Configura el envío de correo para las cuentas de prueba antes de abrir registros.
 2. Despliega el Dockerfile desde la raíz en un anfitrión de contenedores con HTTPS, **una réplica sin escalado a cero y sin solapamiento de versiones**. Sirve `GET /healthz` como chequeo de arranque. Usa una región cercana a tu Supabase. El servidor carga las partidas al arrancar; si el guardado falla, la acción responde con error. Añade las variables como secretos cuando corresponda:
 
    | Variable | Valor |
@@ -22,7 +22,7 @@ Una URL y un navegador para el jugador. Vercel publica `wwwroot` y reenvía `/ap
 
 ## Pruebas locales
 
-En `src/NirvanaOnline.Server.Host`, ejecuta `dotnet build`, `python3 smoke-local.py` y `python3 smoke-hosted.py`. La última prueba requiere OpenSSL, simula las respuestas de Supabase por HTTPS y nunca consulta el proyecto real. Comprueba inicio/cierre de sesión, cookie, usuarios separados, persistencia tras reiniciar y que un fallo de guardado no cambie el progreso en memoria.
+En `src/NirvanaOnline.Server.Host`, ejecuta `dotnet build`, `python3 smoke-local.py`, `python3 smoke-techniques.py` y `python3 smoke-hosted.py`. La última prueba requiere OpenSSL, simula las respuestas de Supabase por HTTPS y nunca consulta el proyecto real. Comprueba inicio/cierre de sesión, cookie, usuarios separados, persistencia tras reiniciar y que un fallo de guardado no cambie el progreso en memoria.
 
 ## Alcance y límites
 
