@@ -14,13 +14,14 @@ public sealed class GameError(string message, int status = 400) : Exception(mess
 internal sealed record Character(Guid Id, string Name, string TokenHash, int X, int Y, int Health, int Xp,
     int QuestKills, string QuestState, Dictionary<string, int> Inventory, string? Vocation = null,
     Appearance? Appearance = null, string? Weapon = null, bool Shield = false, Attributes? Attributes = null,
-    int Ward = 0, int Familiar = 0);
+    int Ward = 0, int Familiar = 0, Guid? Owner = null);
 
-public sealed class LocalWorld
+internal sealed class LocalWorld
 {
     private sealed record Enemy(EnemySpawn Spawn, EnemyType Type, int Health, DateTimeOffset RespawnAt);
-    private readonly object gate = new();
-    private readonly string savePath;
+    private readonly SemaphoreSlim gate = new(1);
+    private readonly ICharacterStore store;
+    internal const int HostedLimit = 500;
     private readonly Dictionary<Guid, Character> players;
     private readonly Dictionary<string, Enemy> enemies;
     private readonly Dictionary<Guid, DateTimeOffset> seen = [];
@@ -30,14 +31,11 @@ public sealed class LocalWorld
     private const int CounterCap = 1_000_000;
     public WorldDefinition Definition { get; }
 
-    public LocalWorld(string worldPath, string savePath)
+    public LocalWorld(string worldPath, ICharacterStore store, Character[] initial)
     {
         Definition = WorldDefinition.Load(worldPath);
-        this.savePath = Path.GetFullPath(savePath);
-        players = File.Exists(this.savePath)
-            ? (JsonSerializer.Deserialize<Character[]>(File.ReadAllText(this.savePath), WorldDefinition.Json)
-                ?? throw new InvalidDataException("Invalid character save.")).ToDictionary(p => p.Id)
-            : [];
+        this.store = store;
+        players = initial.ToDictionary(p => p.Id);
         foreach (var p in players.Values.ToArray())
         {
             var next = !Definition.IsWalkable(p.X, p.Y) || IsNpc(p.X, p.Y) ||
@@ -50,44 +48,51 @@ public sealed class LocalWorld
             e => new Enemy(e, types[e.Type], types[e.Type].Health, DateTimeOffset.MinValue));
     }
 
-    public object Create(string? name, string? vocation, Appearance? appearance, string? weapon, bool shield)
+    public async Task<object> Create(string? name, string? vocation, Appearance? appearance, string? weapon, bool shield, Guid? owner = null)
     {
         name = name?.Trim().Normalize();
         if (name is null || !Regex.IsMatch(name, @"\A[\p{L}\p{N}][\p{L}\p{N} _-]{1,19}\z"))
             throw new GameError("Usa un nombre de 2 a 20 caracteres.");
-        lock (gate)
+        await gate.WaitAsync();
+        try
         {
-            if (players.Count >= 50) throw new GameError("Esta partida local llegó a 50 personajes.", 409);
+            if (owner is null && players.Count >= 50) throw new GameError("Esta partida local llegó a 50 personajes.", 409);
+            if (owner is not null && (players.Count >= HostedLimit || players.Values.Count(p => p.Owner == owner) >= 5))
+                throw new GameError("Ya no quedan espacios para crear otro personaje.", 409);
             if (players.Values.Any(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
                 throw new GameError("Ya existe un personaje con ese nombre.", 409);
-            var key = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-            var p = new Character(Guid.NewGuid(), name, Hash(key), Definition.Start.X, Definition.Start.Y,
+            var key = owner is null ? Convert.ToHexString(RandomNumberGenerator.GetBytes(32)) : "";
+            var p = new Character(Guid.NewGuid(), name, owner is null ? Hash(key) : "", Definition.Start.X, Definition.Start.Y,
                 Definition.Rules.StartingHealth, 0, 0, "new", [], Progression.Vocation(vocation).Id,
-                Progression.Validate(appearance), Progression.Weapon(weapon).Id, shield, new());
-            Save(p);
+                Progression.Validate(appearance), Progression.Weapon(weapon).Id, shield, new(), Owner: owner);
+            await Save(p);
             var now = DateTimeOffset.UtcNow;
             seen[p.Id] = now;
-            return new { token = key, state = Snapshot(p, now) };
+            return new { token = owner is null ? key : p.Id.ToString(), state = Snapshot(p, now) };
         }
+        finally { gate.Release(); }
     }
 
-    public object State(string token)
+    public async Task<object> State(string token, Guid? owner = null)
     {
-        lock (gate)
+        await gate.WaitAsync();
+        try
         {
-            var p = Find(token);
+            var p = Find(token, owner);
             var now = DateTimeOffset.UtcNow;
             seen[p.Id] = now;
             Respawn(now);
             return Snapshot(p, now);
         }
+        finally { gate.Release(); }
     }
 
-    public object Act(string token, GameAction action)
+    public async Task<object> Act(string token, GameAction action, Guid? owner = null)
     {
-        lock (gate)
+        await gate.WaitAsync();
+        try
         {
-            var p = Find(token);
+            var p = Find(token, owner);
             var now = DateTimeOffset.UtcNow;
             seen[p.Id] = now;
             Respawn(now);
@@ -104,12 +109,12 @@ public sealed class LocalWorld
                         enemies.Values.Any(e => e.Health > 0 && e.Spawn.X == x && e.Spawn.Y == y))
                         throw new GameError("No puedes pasar por aquí.", 409);
                     p = p with { X = x, Y = y };
-                    Save(p);
+                    await Save(p);
                     moved[p.Id] = now;
                     message = "";
                     break;
                 case "attack":
-                    (p, message) = Strike(p, action.Target, now, null);
+                    (p, message) = await Strike(p, action.Target, now, null);
                     break;
                 case "skill":
                     var vocation = Progression.Vocation(p.Vocation);
@@ -119,14 +124,14 @@ public sealed class LocalWorld
                     {
                         if (p.Ward > 0) throw new GameError("Tu bastión sigue activo.", 409);
                         p = p with { Ward = 2 };
-                        Save(p);
+                        await Save(p);
                         message = "Bastión activo: protege de los próximos dos contragolpes.";
                     }
                     else if (vocation.Id == "invocador")
                     {
                         if (p.Familiar > 0) throw new GameError("Tu familiar sigue activo.", 409);
                         p = p with { Familiar = 2 };
-                        Save(p);
+                        await Save(p);
                         message = "Tu familiar acompañará tus próximos dos golpes acertados.";
                     }
                     else if (vocation.Id == "curador")
@@ -140,32 +145,32 @@ public sealed class LocalWorld
                             7 + Progression.StatBonus(stats.Intellect));
                         if (amount == 0) throw new GameError("No hay nadie herido a tu alcance.", 409);
                         recipient = recipient with { Health = recipient.Health + amount };
-                        Save(recipient);
+                        await Save(recipient);
                         if (recipient.Id == p.Id) p = recipient;
                         message = $"Luz vital: {recipient.Name} recuperó {amount} de salud.";
                     }
-                    else (p, message) = Strike(p, action.Target, now, vocation);
+                    else (p, message) = await Strike(p, action.Target, now, vocation);
                     skilled[p.Id] = now;
                     break;
                 case "equip":
                     if (action.Target == "escudo") p = p with { Shield = !p.Shield };
                     else if (action.Target is not null) p = p with { Weapon = Progression.Weapon(action.Target).Id };
                     else throw new GameError("Elige qué equipar.");
-                    Save(p);
+                    await Save(p);
                     message = "Equipo actualizado.";
                     break;
                 case "attribute":
                     if (Available(p) <= 0) throw new GameError("No tienes puntos disponibles.", 409);
                     p = p with { Attributes = Stats(p).Raise(action.Target) };
                     if (action.Target == "health") p = p with { Health = p.Health + 3 };
-                    Save(p);
+                    await Save(p);
                     message = "Atributo mejorado.";
                     break;
                 case "vocation":
                     RequireRefuge(p);
                     if (action.Target is null) throw new GameError("Elige una clase.");
                     p = p with { Vocation = Progression.Vocation(action.Target).Id, Ward = 0, Familiar = 0 };
-                    Save(p);
+                    await Save(p);
                     message = "Clase actualizada. Conservaste tu equipo.";
                     break;
                 case "reset-attributes":
@@ -173,7 +178,7 @@ public sealed class LocalWorld
                     var missingHealth = MaxHealth(p) - p.Health;
                     p = p with { Attributes = new() };
                     p = p with { Health = Math.Max(1, MaxHealth(p) - missingHealth) };
-                    Save(p);
+                    await Save(p);
                     message = "Puedes volver a repartir tus puntos.";
                     break;
                 case "quest":
@@ -183,13 +188,13 @@ public sealed class LocalWorld
                     if (p.QuestState == "new")
                     {
                         p = p with { QuestState = "active", QuestKills = 0 };
-                        Save(p);
+                        await Save(p);
                         message = $"Misión aceptada: {q.Name}.";
                     }
                     else if (p.QuestState == "active" && p.QuestKills >= q.Required)
                     {
                         p = GrantXp(p with { QuestState = "done" }, q.RewardXp);
-                        Save(p);
+                        await Save(p);
                         message = $"Misión completada · +{q.RewardXp} XP";
                     }
                     else message = p.QuestState == "done" ? "Ya completaste esta misión." : $"Progreso: {p.QuestKills}/{q.Required}.";
@@ -199,9 +204,10 @@ public sealed class LocalWorld
             }
             return new { state = Snapshot(p, now), message };
         }
+        finally { gate.Release(); }
     }
 
-    private (Character, string) Strike(Character p, string? target, DateTimeOffset now, Vocation? skill)
+    private async Task<(Character, string)> Strike(Character p, string? target, DateTimeOffset now, Vocation? skill)
     {
         var weapon = Progression.Weapon(p.Weapon);
         CheckDelay(attacked, p.Id, now, Math.Max(100, Definition.Rules.AttackDelayMs + weapon.Tempo + (p.Shield ? 70 : 0)));
@@ -256,7 +262,7 @@ public sealed class LocalWorld
                 message = "Caíste en combate. Volviste al refugio.";
             }
         }
-        Save(p);
+        await Save(p);
         enemies[enemy.Spawn.Id] = enemy with { Health = remaining, RespawnAt = now.AddSeconds(Definition.Rules.RespawnSeconds) };
         attacked[p.Id] = now;
         return (p, message);
@@ -302,12 +308,22 @@ public sealed class LocalWorld
     private static Attributes Stats(Character p) => p.Attributes ?? new();
     private int Available(Character p) => Progression.Available(Level(p), Stats(p));
 
-    private Character Find(string token)
+    public async Task<object> Profiles(Guid owner)
     {
+        await gate.WaitAsync();
+        try { return players.Values.Where(p => p.Owner == owner).Select(p => new { key = p.Id, p.Name }).ToArray(); }
+        finally { gate.Release(); }
+    }
+
+    private Character Find(string token, Guid? owner)
+    {
+        if (owner is not null)
+            return Guid.TryParse(token, out var id) && players.TryGetValue(id, out var hosted) && hosted.Owner == owner
+                ? hosted : throw new GameError("No encontré ese personaje en tu cuenta.", 404);
         if (token.Length != 64 || !token.All(Uri.IsHexDigit))
             throw new GameError("Entra con un personaje.", 401);
         var hash = Hash(token);
-        return players.Values.FirstOrDefault(p => p.TokenHash == hash)
+        return players.Values.FirstOrDefault(p => p.Owner is null && p.TokenHash == hash)
             ?? throw new GameError("La partida local no reconoce este personaje.", 401);
     }
 
@@ -357,20 +373,9 @@ public sealed class LocalWorld
             .Select(e => new { e.Spawn.Id, e.Spawn.Type, e.Spawn.X, e.Spawn.Y, e.Health, MaxHealth = e.Type.Health }).ToArray()
     };
 
-    private void Save(Character character)
+    private async Task Save(Character character)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(savePath)!);
-        var next = players.Values.Where(p => p.Id != character.Id).Append(character).ToArray();
-        var temp = savePath + ".tmp";
-        try
-        {
-            File.WriteAllText(temp, JsonSerializer.Serialize(next, WorldDefinition.Json));
-            File.Move(temp, savePath, overwrite: true);
-            players[character.Id] = character;
-        }
-        finally
-        {
-            if (File.Exists(temp)) File.Delete(temp);
-        }
+        await store.Save(character, players.Values);
+        players[character.Id] = character;
     }
 }
