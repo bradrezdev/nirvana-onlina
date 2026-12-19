@@ -12,7 +12,9 @@ public sealed class GameError(string message, int status = 400) : Exception(mess
 }
 
 internal sealed record Character(Guid Id, string Name, string TokenHash, int X, int Y, int Health, int Xp,
-    int QuestKills, string QuestState, Dictionary<string, int> Inventory);
+    int QuestKills, string QuestState, Dictionary<string, int> Inventory, string? Vocation = null,
+    Appearance? Appearance = null, string? Weapon = null, bool Shield = false, Attributes? Attributes = null,
+    int Ward = 0, int Familiar = 0);
 
 public sealed class LocalWorld
 {
@@ -24,6 +26,7 @@ public sealed class LocalWorld
     private readonly Dictionary<Guid, DateTimeOffset> seen = [];
     private readonly Dictionary<Guid, DateTimeOffset> moved = [];
     private readonly Dictionary<Guid, DateTimeOffset> attacked = [];
+    private readonly Dictionary<Guid, DateTimeOffset> skilled = [];
     private const int CounterCap = 1_000_000;
     public WorldDefinition Definition { get; }
 
@@ -47,7 +50,7 @@ public sealed class LocalWorld
             e => new Enemy(e, types[e.Type], types[e.Type].Health, DateTimeOffset.MinValue));
     }
 
-    public object Create(string? name)
+    public object Create(string? name, string? vocation, Appearance? appearance, string? weapon, bool shield)
     {
         name = name?.Trim().Normalize();
         if (name is null || !Regex.IsMatch(name, @"\A[\p{L}\p{N}][\p{L}\p{N} _-]{1,19}\z"))
@@ -59,7 +62,8 @@ public sealed class LocalWorld
                 throw new GameError("Ya existe un personaje con ese nombre.", 409);
             var key = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
             var p = new Character(Guid.NewGuid(), name, Hash(key), Definition.Start.X, Definition.Start.Y,
-                Definition.Rules.StartingHealth, 0, 0, "new", []);
+                Definition.Rules.StartingHealth, 0, 0, "new", [], Progression.Vocation(vocation).Id,
+                Progression.Validate(appearance), Progression.Weapon(weapon).Id, shield, new());
             Save(p);
             var now = DateTimeOffset.UtcNow;
             seen[p.Id] = now;
@@ -105,36 +109,72 @@ public sealed class LocalWorld
                     message = "";
                     break;
                 case "attack":
-                    CheckDelay(attacked, p.Id, now, Definition.Rules.AttackDelayMs);
-                    if (action.Target is null || !enemies.TryGetValue(action.Target, out var enemy) || enemy.Health <= 0)
-                        throw new GameError("Ese enemigo ya no está disponible.", 409);
-                    if (!Near(p, enemy.Spawn.X, enemy.Spawn.Y))
-                        throw new GameError("Acércate al enemigo para atacar.", 409);
-                    var hit = Definition.Rules.Attack + Level(p) - 1;
-                    var remaining = Math.Max(0, enemy.Health - hit);
-                    if (remaining == 0)
+                    (p, message) = Strike(p, action.Target, now, null);
+                    break;
+                case "skill":
+                    var vocation = Progression.Vocation(p.Vocation);
+                    CheckDelay(skilled, p.Id, now, vocation.Cooldown);
+                    var stats = Stats(p);
+                    if (vocation.Id == "tanque")
                     {
-                        var bag = new Dictionary<string, int>(p.Inventory);
-                        bag[enemy.Type.Drop] = Math.Min(CounterCap, bag.GetValueOrDefault(enemy.Type.Drop) + 1);
-                        p = GrantXp(p with { Inventory = bag, QuestKills =
-                            p.QuestState == "active" && enemy.Type.Id == Definition.Quest.Target
-                                ? Math.Min(Definition.Quest.Required, p.QuestKills + 1) : p.QuestKills }, enemy.Type.Xp);
-                        message = $"+{enemy.Type.Xp} XP · {enemy.Type.Drop} obtenido";
+                        if (p.Ward > 0) throw new GameError("Tu bastión sigue activo.", 409);
+                        p = p with { Ward = 2 };
+                        Save(p);
+                        message = "Bastión activo: protege de los próximos dos contragolpes.";
                     }
-                    else
+                    else if (vocation.Id == "invocador")
                     {
-                        p = p with { Health = Math.Max(0, p.Health - enemy.Type.Attack) };
-                        message = $"Golpe: {hit} · Daño recibido: {enemy.Type.Attack}";
-                        if (p.Health == 0)
-                        {
-                            p = p with { X = Definition.Start.X, Y = Definition.Start.Y, Health = MaxHealth(p) };
-                            message = "Caíste en combate. Volviste al refugio.";
-                        }
+                        if (p.Familiar > 0) throw new GameError("Tu familiar sigue activo.", 409);
+                        p = p with { Familiar = 2 };
+                        Save(p);
+                        message = "Tu familiar acompañará tus próximos dos golpes acertados.";
                     }
+                    else if (vocation.Id == "curador")
+                    {
+                        var recipient = players.Values.Where(other => other.Id != p.Id &&
+                            IsPresent(other, now) && other.Health < MaxHealth(other) &&
+                            InRange(p, other.X, other.Y, vocation.Range))
+                            .OrderBy(other => Distance(p, other.X, other.Y)).ThenBy(other => other.Id)
+                            .FirstOrDefault() ?? p;
+                        var amount = Math.Min(MaxHealth(recipient) - recipient.Health,
+                            7 + Progression.StatBonus(stats.Intellect));
+                        if (amount == 0) throw new GameError("No hay nadie herido a tu alcance.", 409);
+                        recipient = recipient with { Health = recipient.Health + amount };
+                        Save(recipient);
+                        if (recipient.Id == p.Id) p = recipient;
+                        message = $"Luz vital: {recipient.Name} recuperó {amount} de salud.";
+                    }
+                    else (p, message) = Strike(p, action.Target, now, vocation);
+                    skilled[p.Id] = now;
+                    break;
+                case "equip":
+                    if (action.Target == "escudo") p = p with { Shield = !p.Shield };
+                    else if (action.Target is not null) p = p with { Weapon = Progression.Weapon(action.Target).Id };
+                    else throw new GameError("Elige qué equipar.");
                     Save(p);
-                    enemies[enemy.Spawn.Id] = enemy with { Health = remaining,
-                        RespawnAt = now.AddSeconds(Definition.Rules.RespawnSeconds) };
-                    attacked[p.Id] = now;
+                    message = "Equipo actualizado.";
+                    break;
+                case "attribute":
+                    if (Available(p) <= 0) throw new GameError("No tienes puntos disponibles.", 409);
+                    p = p with { Attributes = Stats(p).Raise(action.Target) };
+                    if (action.Target == "health") p = p with { Health = p.Health + 3 };
+                    Save(p);
+                    message = "Atributo mejorado.";
+                    break;
+                case "vocation":
+                    RequireRefuge(p);
+                    if (action.Target is null) throw new GameError("Elige una clase.");
+                    p = p with { Vocation = Progression.Vocation(action.Target).Id, Ward = 0, Familiar = 0 };
+                    Save(p);
+                    message = "Clase actualizada. Conservaste tu equipo.";
+                    break;
+                case "reset-attributes":
+                    RequireRefuge(p);
+                    var missingHealth = MaxHealth(p) - p.Health;
+                    p = p with { Attributes = new() };
+                    p = p with { Health = Math.Max(1, MaxHealth(p) - missingHealth) };
+                    Save(p);
+                    message = "Puedes volver a repartir tus puntos.";
                     break;
                 case "quest":
                     var q = Definition.Quest;
@@ -161,6 +201,107 @@ public sealed class LocalWorld
         }
     }
 
+    private (Character, string) Strike(Character p, string? target, DateTimeOffset now, Vocation? skill)
+    {
+        var weapon = Progression.Weapon(p.Weapon);
+        CheckDelay(attacked, p.Id, now, Math.Max(100, Definition.Rules.AttackDelayMs + weapon.Tempo + (p.Shield ? 70 : 0)));
+        if (target is null || !enemies.TryGetValue(target, out var enemy) || enemy.Health <= 0)
+            throw new GameError("Ese enemigo ya no está disponible.", 409);
+        var distance = Distance(p, enemy.Spawn.X, enemy.Spawn.Y);
+        if (!InRange(p, enemy.Spawn.X, enemy.Spawn.Y, skill?.Range ?? weapon.Range))
+            throw new GameError("Acércate al enemigo y busca un camino despejado.", 409);
+        var stats = Stats(p);
+        var baseHit = Definition.Rules.Attack + Level(p) - 1;
+        var hit = skill?.Id switch
+        {
+            "barbaro" => baseHit + 4 + Progression.StatBonus(stats.Strength),
+            "asesino" => baseHit + 2 + Progression.StatBonus(stats.Agility),
+            "arquero" => baseHit + Progression.StatBonus(stats.Agility),
+            "peleador" => baseHit + 2 + Progression.StatBonus(stats.Strength),
+            "hechicero" => baseHit + 3 + Progression.StatBonus(stats.Intellect),
+            _ => baseHit + Progression.WeaponPower(weapon, stats) - (p.Shield ? 1 : 0)
+        };
+        var accuracy = Progression.Accuracy(stats, enemy.Type.Evasion);
+        var landed = (skill?.Id is "arquero" or "asesino") || Random.Shared.Next(100) < accuracy;
+        if (landed && p.Familiar > 0)
+        {
+            hit += 2 + Progression.StatBonus(stats.Intellect) / 2;
+            p = p with { Familiar = p.Familiar - 1 };
+        }
+        hit = landed ? Math.Max(1, hit) : 0;
+        var remaining = Math.Max(0, enemy.Health - hit);
+        string message;
+        if (remaining == 0)
+        {
+            var bag = new Dictionary<string, int>(p.Inventory);
+            bag[enemy.Type.Drop] = Math.Min(CounterCap, bag.GetValueOrDefault(enemy.Type.Drop) + 1);
+            p = GrantXp(p with { Inventory = bag, QuestKills =
+                p.QuestState == "active" && enemy.Type.Id == Definition.Quest.Target
+                    ? Math.Min(Definition.Quest.Required, p.QuestKills + 1) : p.QuestKills }, enemy.Type.Xp);
+            message = $"+{enemy.Type.Xp} XP · {enemy.Type.Drop} obtenido";
+        }
+        else
+        {
+            var counter = distance <= 1 ? enemy.Type.Attack : (enemy.Type.Attack + 1) / 2;
+            var evaded = counter > 0 && Random.Shared.Next(100) < Progression.Dodge(stats);
+            var received = evaded ? 0 : Math.Max(0, counter - Progression.Block(stats, p.Shield)
+                - (skill?.Id == "peleador" ? 2 : 0) - (p.Ward > 0 ? 2 + Progression.StatBonus(stats.Health) / 2 : 0));
+            p = p with { Health = Math.Max(0, p.Health - received),
+                Ward = Math.Max(0, p.Ward - (counter > 0 && !evaded ? 1 : 0)) };
+            message = (hit > 0 ? $"{skill?.Skill ?? "Golpe"}: {hit}" : "El enemigo esquivó")
+                + (evaded ? " · Esquivaste el contragolpe" : $" · Daño recibido: {received}");
+            if (p.Health == 0)
+            {
+                p = p with { X = Definition.Start.X, Y = Definition.Start.Y, Health = MaxHealth(p), Ward = 0, Familiar = 0 };
+                message = "Caíste en combate. Volviste al refugio.";
+            }
+        }
+        Save(p);
+        enemies[enemy.Spawn.Id] = enemy with { Health = remaining, RespawnAt = now.AddSeconds(Definition.Rules.RespawnSeconds) };
+        attacked[p.Id] = now;
+        return (p, message);
+    }
+
+    private static int Distance(Character p, int x, int y) => Math.Abs(p.X - x) + Math.Abs(p.Y - y);
+
+    private bool InRange(Character p, int x, int y, int range)
+    {
+        if (Distance(p, x, y) > range) return false;
+        var fromX = p.X;
+        var fromY = p.Y;
+        var dx = Math.Abs(x - fromX);
+        var dy = Math.Abs(y - fromY);
+        var ix = 0;
+        var iy = 0;
+        var stepX = Math.Sign(x - fromX);
+        var stepY = Math.Sign(y - fromY);
+        // Supercover: a ray passing exactly through a corner must clear both sides.
+        while (ix < dx || iy < dy)
+        {
+            var decision = (1 + 2 * ix) * dy - (1 + 2 * iy) * dx;
+            if (decision == 0)
+            {
+                if (!Definition.IsWalkable(fromX + stepX, fromY) ||
+                    !Definition.IsWalkable(fromX, fromY + stepY)) return false;
+                fromX += stepX; fromY += stepY; ix++; iy++;
+            }
+            else if (decision < 0) { fromX += stepX; ix++; }
+            else { fromY += stepY; iy++; }
+            if (!Definition.IsWalkable(fromX, fromY)) return false;
+        }
+        return true;
+    }
+
+    private bool IsPresent(Character p, DateTimeOffset now) =>
+        seen.TryGetValue(p.Id, out var last) && now - last < TimeSpan.FromSeconds(15);
+    private bool AtRefuge(Character p) => Near(p, Definition.Quest.Npc.X, Definition.Quest.Npc.Y);
+    private void RequireRefuge(Character p)
+    {
+        if (!AtRefuge(p)) throw new GameError($"Vuelve junto a {Definition.Quest.NpcName} para ajustar tu personaje.", 409);
+    }
+    private static Attributes Stats(Character p) => p.Attributes ?? new();
+    private int Available(Character p) => Progression.Available(Level(p), Stats(p));
+
     private Character Find(string token)
     {
         if (token.Length != 64 || !token.All(Uri.IsHexDigit))
@@ -174,7 +315,7 @@ public sealed class LocalWorld
     private static bool Near(Character p, int x, int y) => Math.Abs(p.X - x) + Math.Abs(p.Y - y) <= 1;
     private bool IsNpc(int x, int y) => Definition.Quest.Npc == new Tile(x, y);
     private int Level(Character p) => Math.Min(100, 1 + p.Xp / Definition.Rules.XpPerLevel);
-    private int MaxHealth(Character p) => Definition.Rules.StartingHealth + (Level(p) - 1) * Definition.Rules.LevelHealth;
+    private int MaxHealth(Character p) => Definition.Rules.StartingHealth + (Level(p) - 1) * Definition.Rules.LevelHealth + Stats(p).Health * 3;
     private Character GrantXp(Character p, int xp)
     {
         var result = p with { Xp = Math.Min(CounterCap, p.Xp + xp) };
@@ -200,10 +341,18 @@ public sealed class LocalWorld
     private object Snapshot(Character p, DateTimeOffset now) => new
     {
         self = new { p.Id, p.Name, p.X, p.Y, p.Health, p.Xp, Level = Level(p),
-            MaxHealth = MaxHealth(p), p.Inventory, p.QuestKills, p.QuestState },
-        players = players.Values.Where(other => other.Id != p.Id &&
-            seen.TryGetValue(other.Id, out var last) && now - last < TimeSpan.FromSeconds(15))
-            .Select(other => new { other.Id, other.Name, other.X, other.Y }).ToArray(),
+            MaxHealth = MaxHealth(p), p.Inventory, p.QuestKills, p.QuestState,
+            Vocation = Progression.Vocation(p.Vocation).Id, Weapon = Progression.Weapon(p.Weapon).Id,
+            Appearance = p.Appearance ?? new Appearance(), p.Shield, Attributes = Stats(p),
+            Points = Available(p), Evasion = Progression.Dodge(Stats(p)), p.Ward, p.Familiar,
+            AttackPower = Math.Max(1, Definition.Rules.Attack + Level(p) - 1
+                + Progression.WeaponPower(Progression.Weapon(p.Weapon), Stats(p)) - (p.Shield ? 1 : 0)),
+            CanTrain = AtRefuge(p), SkillReadyInMs = skilled.TryGetValue(p.Id, out var lastSkill)
+                ? Math.Max(0, (int)(lastSkill.AddMilliseconds(Progression.Vocation(p.Vocation).Cooldown) - now).TotalMilliseconds) : 0 },
+        players = players.Values.Where(other => other.Id != p.Id && IsPresent(other, now))
+            .Select(other => new { other.Id, other.Name, other.X, other.Y, other.Ward, other.Familiar,
+                Vocation = Progression.Vocation(other.Vocation).Id, Weapon = Progression.Weapon(other.Weapon).Id,
+                Appearance = other.Appearance ?? new Appearance(), other.Shield }).ToArray(),
         enemies = enemies.Values.Where(e => e.Health > 0)
             .Select(e => new { e.Spawn.Id, e.Spawn.Type, e.Spawn.X, e.Spawn.Y, e.Health, MaxHealth = e.Type.Health }).ToArray()
     };

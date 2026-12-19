@@ -48,7 +48,8 @@
       "health": 25,
       "attack": 6,
       "xp": 16,
-      "drop": "Fragmento de sal"
+      "drop": "Fragmento de sal",
+      "evasion": 18
     }
   ],
   "enemies": [

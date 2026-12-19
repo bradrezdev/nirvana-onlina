@@ -48,10 +48,11 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 
 app.MapGet("/api/world", () => game.Definition);
+app.MapGet("/api/progression", () => new { Progression.Vocations, Progression.Weapons, Progression.StatCap });
 app.MapGet("/api/terrain/{slot}", (string slot) => TerrainTextures.Read(texturePath, slot));
 app.MapGet("/api/terrain/jina", () => Results.Json(new { available = jina.Available, error = jina.Error }));
 app.MapGet("/api/terrain/jina/{section:int}", (int section) => jina.Read(section));
-app.MapPost("/api/characters", (CreateCharacter request) => Reply(() => game.Create(request.Name)));
+app.MapPost("/api/characters", (CreateCharacter request) => Reply(() => game.Create(request.Name, request.Vocation, request.Appearance, request.Weapon, request.Shield)));
 app.MapGet("/api/state", (HttpContext ctx) => Reply(() => game.State(Token(ctx))));
 app.MapPost("/api/actions", (HttpContext ctx, GameAction action) => Reply(() => game.Act(Token(ctx), action)));
 
@@ -69,4 +70,4 @@ static IResult Reply(Func<object> action)
     catch (GameError ex) { return Results.Json(new { error = ex.Message }, statusCode: ex.Status); }
 }
 
-record CreateCharacter(string? Name);
+record CreateCharacter(string? Name, string? Vocation = null, Appearance? Appearance = null, string? Weapon = null, bool Shield = false);
