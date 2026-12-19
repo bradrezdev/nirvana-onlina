@@ -2,13 +2,24 @@
 const $ = (id) => document.getElementById(id);
 const canvas = $("map");
 const ctx = canvas.getContext("2d");
-const tile = 34;
+const tile = 32;
+const compact = matchMedia("(max-width: 620px)");
+const avatar = $("avatar").getContext("2d");
+const camera = {x:0,y:0};
+const positions = new Map();
+const statLabels = {health:"Salud",strength:"Fuerza",agility:"Agilidad",intellect:"Intelecto"};
+let catalog, revision = 0, activePoll = false;
+const attributeRows = new Map();
+let frame = 0;
 let world, state, token, busy = false, held = null;
 const byType = new Map();
 const terrain = new Map();
 let backdrop, jinaAtlas;
 const storeKey = "nirvana.local.profiles.v1";
-function report(message) { $("status").textContent = message; }
+function report(message) {
+  $("status").textContent = message;
+  $("status").classList.toggle("active", Boolean(message && token));
+}
 function getProfiles() {
   try { return JSON.parse(localStorage.getItem(storeKey) ?? "[]"); } catch { return []; }
 }
@@ -18,12 +29,14 @@ function saveProfile(name, key) {
 }
 function profileButtons() {
   $("profiles").replaceChildren();
+  $("saved").hidden = true;
   for (const profile of getProfiles()) {
     if (typeof profile?.key !== "string") continue;
     const button = document.createElement("button");
     button.textContent = "Retomar " + profile.name;
     button.onclick = () => enter(profile.key);
     $("profiles").append(button);
+    $("saved").hidden = false;
   }
 }
 async function api(path, data, key = token) {
@@ -42,8 +55,29 @@ async function api(path, data, key = token) {
 function apply(next) {
   state = next;
   const {self, players} = state;
+  for (const actor of [self,...players]) {
+    const was = positions.get(actor.id);
+    const changed = was && (was.x !== actor.x || was.y !== actor.y);
+    positions.set(actor.id,{x:actor.x,y:actor.y,moved:changed?performance.now():was?.moved??0,
+      facing:changed && actor.x!==was.x?Math.sign(actor.x-was.x):was?.facing??1});
+  }
+  for(const id of positions.keys()) if(id!==self.id&&!players.some(p=>p.id===id)) positions.delete(id);
+  const vocation = catalog.vocations.find(item=>item.id===self.vocation);
+  const weapon = catalog.weapons.find(item=>item.id===self.weapon);
+  $("equipped").value = self.weapon; $("block").checked = self.shield;
+  $("train-vocation").value = self.vocation; $("training").hidden = !self.canTrain;
+  $("points").textContent = self.points + (self.points===1?" punto disponible":" puntos disponibles");
+  const cooldown = Math.ceil(self.skillReadyInMs/1000);
+  $("skill").textContent = vocation.skill + (cooldown?" · "+cooldown+" s":"");
+  $("skill").title = vocation.description; $("skill").disabled = cooldown>0;
+  $("combat-stats").textContent = "Daño "+self.attackPower+" · Evasión "+self.evasion+"% · Alcance "+weapon.range;
+  for(const [id,{value,button}] of attributeRows){
+    value.textContent = self.attributes[id];
+    button.disabled = self.points<=0 || self.attributes[id]>=catalog.statCap;
+  }
   $("player").textContent = self.name;
-  $("stats").textContent = "Nivel " + self.level + " · " + self.xp + " XP · " + self.health + "/" + self.maxHealth;
+  $("stats").textContent = vocation.name+" · Nivel "+self.level+" · "+self.xp+" XP";
+  $("health").previousElementSibling.textContent = "Salud "+self.health+"/"+self.maxHealth;
   $("health").max = self.maxHealth; $("health").value = self.health;
   $("online").textContent = 1 + players.length + " en el valle";
   $("questName").textContent = world.quest.name;
@@ -57,132 +91,209 @@ function apply(next) {
   }));
   draw();
 }
+function resizeScene() {
+  if(!world)return;
+  canvas.width=Math.min(world.map[0].length,compact.matches?10:23)*tile;
+  canvas.height=Math.min(world.map.length,compact.matches?9:15)*tile;
+  draw();
+}
 function draw() {
   if (!state) return;
-  const colors = { ".": "#275044", s: "#685e43", "#": "#374747", "~": "#215468" };
+  const wide=world.map[0].length*tile, high=world.map.length*tile;
   if (!backdrop) {
     backdrop=document.createElement("canvas");
-    backdrop.width=canvas.width;backdrop.height=canvas.height;
+    backdrop.width=wide;backdrop.height=high;
     const layer=backdrop.getContext("2d");
-    if (jinaAtlas) {
-      const scale=Math.max(backdrop.width/jinaAtlas.width,backdrop.height/jinaAtlas.height);
-      const w=jinaAtlas.width*scale,h=jinaAtlas.height*scale;
-      layer.drawImage(jinaAtlas,(backdrop.width-w)/2,(backdrop.height-h)/2,w,h);
+    layer.imageSmoothingEnabled=false;
+    if(jinaAtlas){
+      const factor=Math.max(wide/jinaAtlas.width,high/jinaAtlas.height);
+      const w=jinaAtlas.width*factor,h=jinaAtlas.height*factor;
+      layer.drawImage(jinaAtlas,(wide-w)/2,(high-h)/2,w,h);
     }
-    world.map.forEach((row,y) => Array.from(row).forEach((c,x) => {
-      const a=x*tile, b=y*tile;
+    const lookup=(x,y)=>world.map[y]?.[x];
+    world.map.forEach((row,y) => Array.from(row).forEach((kind,x) => {
       if(jinaAtlas){
-        if(c==="#"||c==="~"){
-          layer.fillStyle=c==="#"?"#0c172066":"#10456766";
-          layer.fillRect(a,b,tile,tile);
-          layer.strokeStyle="#dde8d522";layer.strokeRect(a+.5,b+.5,tile,tile);
+        if(kind==="#"||kind==="~"){
+          layer.fillStyle=kind==="#"?"#0c172066":"#10456766";layer.fillRect(x*tile,y*tile,tile,tile);
         }
-        return;
+      }else if(terrain.has(kind)){
+        layer.drawImage(terrain.get(kind),x*tile,y*tile,tile,tile);
+      }else{
+        layer.save();layer.scale(tile/16,tile/16);
+        NirvanaPixel.floor(layer,kind,x,y,{n:lookup(x,y-1),s:lookup(x,y+1),e:lookup(x+1,y),w:lookup(x-1,y)});
+        layer.restore();
       }
-      layer.fillStyle=colors[c];layer.fillRect(a,b,tile,tile);
-      if (terrain.has(c)) {layer.drawImage(terrain.get(c),a,b,tile,tile);return;}
-      if ((x*7+y*3)%5===0) {layer.fillStyle="#ffffff10";layer.fillRect(a+4,b+10,2,6);layer.fillRect(a+8,b+14,2,5);}
-      layer.strokeStyle="#08192331";layer.strokeRect(a+.5,b+.5,tile,tile);
-      if(c==="#"){layer.fillStyle="#87948e60";layer.fillRect(a+6,b+8,tile-12,tile-15);}
-      if(c==="~"){layer.fillStyle="#7bbed945";layer.fillRect(a+7,b+16,tile-14,2);}
     }));
   }
-  ctx.drawImage(backdrop,0,0);
-  const drawActor=(actor,name,color,mark,health,offset=0)=>{
-    const x=(actor.x+.5)*tile+offset, y=(actor.y+.5)*tile;
-    ctx.fillStyle="#121f25";ctx.beginPath();ctx.arc(x,y,13,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle=color;ctx.lineWidth=3;ctx.stroke();
-    ctx.textAlign="center";ctx.font="bold 14px system-ui";ctx.fillStyle=color;ctx.fillText(mark,x,y+5);
-    ctx.font="bold 11px system-ui";ctx.lineWidth=3;ctx.strokeStyle="#182a2b";ctx.strokeText(name,x,y-16);
-    ctx.fillStyle="#fff9de";ctx.fillText(name,x,y-16);ctx.lineWidth=1;
-    if (health !== undefined) {ctx.fillStyle="#2b1622";ctx.fillRect(x-11,y+16,22,3);ctx.fillStyle=color;ctx.fillRect(x-11,y+16,22*health,3);}
-  };
+  camera.x=Math.max(0,Math.min(wide-canvas.width,Math.round((state.self.x+.5)*tile-canvas.width/2)));
+  camera.y=Math.max(0,Math.min(high-canvas.height,Math.round((state.self.y+.5)*tile-canvas.height/2)));
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(backdrop,camera.x,camera.y,canvas.width,canvas.height,0,0,canvas.width,canvas.height);
   const q=world.quest;
-  drawActor(q.npc,q.npcName,"#ffe191",state.self.questState==="new"?"!":"?");
-  for(const e of state.enemies)drawActor(e,byType.get(e.type).name,"#f79673","✦",e.health/e.maxHealth);
-  const sharedTile = p => p.x === state.self.x && p.y === state.self.y;
-  for(const p of state.players)drawActor(p,p.name,"#97b7fc","◆",undefined,sharedTile(p)?-9:0);
-  drawActor(state.self,state.self.name,"#a6e8b8","●",state.self.health/state.self.maxHealth,state.players.some(sharedTile)?9:0);
+  const actors=[
+    {actor:{...q.npc,vocation:"curador",appearance:{height:2,hair:3,skin:3},weapon:"baston"},
+      name:q.npcName,color:"#ffe191",mark:state.self.questState==="new"?"!":""},
+    ...state.enemies.map(actor=>({actor,name:byType.get(actor.type).name,color:"#f79673",enemy:true,health:actor.health/actor.maxHealth})),
+    ...state.players.map(actor=>({actor,name:actor.name,color:"#a6cef3"})),
+    {actor:state.self,name:state.self.name,color:"#bde9a3",self:true,health:state.self.health/state.self.maxHealth}
+  ];
+  const occupied=new Map();
+  for(const a of actors){
+    const key=[a.actor.x,a.actor.y].join(":");
+    if(!occupied.has(key))occupied.set(key,[]);
+    const stack=occupied.get(key);stack.push(a);a.stack=stack;
+  }
+  actors.sort((a,b)=>a.actor.y-b.actor.y||Number(!!a.self)-Number(!!b.self));
+  for(const {actor,name,color,mark,enemy,health,self,stack} of actors){
+    const i=stack.findIndex(a=>a.actor===actor);
+    const x=actor.x*tile-camera.x+(stack.length>1?(self?8:(i%3-1)*8):0);
+    const y=actor.y*tile-camera.y;
+    if(x< -tile||x>canvas.width||y< -tile||y>canvas.height)continue;
+    ctx.save();ctx.translate(x,y-2);ctx.scale(tile/16,tile/16);
+    if(enemy) NirvanaPixel.creature(ctx,actor.type,frame);
+    else{
+      const pos=positions.get(actor.id);
+      NirvanaPixel.person(ctx,{...actor,facing:pos?.facing},frame,!!pos?.moved&&performance.now()-pos.moved<240);
+    }
+    ctx.restore();
+    const cx=x+tile/2;
+    ctx.textAlign="center";ctx.font="bold 10px system-ui";ctx.lineWidth=3;ctx.strokeStyle="#142126";
+    ctx.strokeText(name,cx,y-4);ctx.fillStyle=color;ctx.fillText(name,cx,y-4);
+    if(mark){ctx.strokeText(mark,cx,y-15);ctx.fillText(mark,cx,y-15);}
+    if(health!==undefined){
+      ctx.fillStyle="#16252c";ctx.fillRect(cx-10,y+tile-2,20,3);
+      ctx.fillStyle=color;ctx.fillRect(cx-10,y+tile-2,Math.round(20*health),2);
+    }
+  }
+}
+function appearance() {
+  return Object.fromEntries(["height","hair","skin"].map(key=>[key,Number($(key).value)]));
+}
+function avatarPreview(){
+  if(!catalog)return;
+  const vocation=catalog.vocations.find(item=>item.id===$("vocation").value);
+  if(!vocation)return;
+  avatar.clearRect(0,0,144,144);
+  avatar.save();avatar.translate(16,16);avatar.scale(7,7);
+  NirvanaPixel.person(avatar,{vocation:vocation.id,weapon:$("weapon").value,appearance:appearance(),shield:$("shield").checked,
+    familiar:vocation.id==="invocador"?1:0},frame,false);
+  avatar.restore();
+  const preview=vocation.skill+" · "+vocation.description;
+  if($("class-preview").textContent!==preview)$("class-preview").textContent=preview;
+}
+function options(id,items,initial){
+  const el=$(id);
+  el.replaceChildren(...items.map(item=>new Option(item.name,item.id)));
+  el.value=initial;
+}
+function setup(){
+  for(const id of ["vocation","train-vocation"])options(id,catalog.vocations,"peleador");
+  for(const id of ["weapon","equipped"])options(id,catalog.weapons,"espada");
+  for(const [id,name] of Object.entries(statLabels)){
+    const row=document.createElement("div"), label=document.createElement("span"), value=document.createElement("b"),
+      button=document.createElement("button");
+    label.append(name+" · ",value);button.textContent="+";button.type="button";
+    button.setAttribute("aria-label","Aumentar "+name.toLowerCase());
+    button.onclick=()=>void action("attribute",{target:id});
+    row.append(label,button);$("attributes").append(row);attributeRows.set(id,{value,button});
+  }
+  $("equipped").onchange=()=>void action("equip",{target:$("equipped").value});
+  $("block").onchange=()=>void action("equip",{target:"escudo"});
+  $("train-vocation").onchange=()=>void action("vocation",{target:$("train-vocation").value});
+  $("reset-stats").onclick=()=>void action("reset-attributes");
+  $("join").addEventListener("change",avatarPreview);
+  $("start").disabled=false;avatarPreview();
 }
 async function enter(key, existing) {
   if (busy && !existing) return;
   busy = true;
   try {
     const next = existing ?? await api("state", undefined, key);
-    token = key; sessionStorage.setItem("nirvana.active", key);
+    token = key; revision++; sessionStorage.setItem("nirvana.active", key);
     $("welcome").hidden = true; $("game").hidden = false; apply(next); report("");
   } catch (err) { report(err.message); }
   finally { busy = false; }
 }
 async function action(kind, details={}) {
   if (!token || busy) return;
-  busy = true;
+  busy = true; revision++;
   try {
     const reply = await api("actions", {kind, ...details});
     apply(reply.state); if (reply.message) report(reply.message);
-    else if(kind==="move")report("");
-  } catch (err) { if (err.status !== 429) report(err.message); }
+  } catch (err) { if (state) apply(state); if (err.status !== 429) report(err.message); }
   finally { busy = false; }
 }
 const directions = { up:[0,-1],left:[-1,0],down:[0,1],right:[1,0] };
 const keys = { arrowup:"up", w:"up", arrowleft:"left",a:"left", arrowdown:"down",s:"down",arrowright:"right",d:"right" };
 function move(dir) { const [dx,dy]=directions[dir]; void action("move",{dx,dy}); }
-function attack(target) {
+function attack(target, useSkill=false) {
   if(!state)return;
-  const adjacent=state.enemies.find(e=>Math.abs(e.x-state.self.x)+Math.abs(e.y-state.self.y)<=1);
-  if(target??adjacent?.id)void action("attack",{target:target??adjacent.id});
-  else report("Acércate a un enemigo para atacar.");
+  const self=state.self, kind=useSkill?"skill":"attack";
+  const range=useSkill?catalog.vocations.find(v=>v.id===self.vocation).range
+    :catalog.weapons.find(v=>v.id===self.weapon).range;
+  if(useSkill && (range===0 || self.vocation==="curador")){void action(kind);return;}
+  const distance=e=>Math.abs(e.x-self.x)+Math.abs(e.y-self.y);
+  const adjacent=state.enemies.filter(e=>distance(e)<=range).sort((a,b)=>distance(a)-distance(b))[0];
+  if(target??adjacent?.id)void action(kind,{target:target??adjacent.id});
+  else report("No hay enemigos a tu alcance.");
 }
 $("join").addEventListener("submit",async e=>{
   e.preventDefault();if(busy||!world)return;busy=true;
-  try { const result=await api("characters",{name:$("name").value},null);saveProfile(result.state.self.name,result.token);await enter(result.token,result.state); }
+  try { const result=await api("characters",{name:$("name").value,vocation:$("vocation").value,appearance:appearance(),weapon:$("weapon").value,shield:$("shield").checked},null);saveProfile(result.state.self.name,result.token);await enter(result.token,result.state); }
   catch(err){ report(err.message); }
   finally{busy=false;}
 });
-$("leave").onclick=()=>{if(busy)return;token=null;state=null;held=null;sessionStorage.removeItem("nirvana.active");$("game").hidden=true;$("welcome").hidden=false;$("online").textContent="Juego local";profileButtons();report("");$("name").focus();};
+$("leave").onclick=()=>{if(busy)return;token=null;state=null;held=null;positions.clear();revision++;sessionStorage.removeItem("nirvana.active");$("game").hidden=true;$("welcome").hidden=false;$("online").textContent="Juego local";profileButtons();report("");$("name").focus();};
 $("attack").onclick=()=>attack();
+$("skill").onclick=()=>attack(undefined,true);
 $("quest").onclick=()=>void action("quest");
 for(const b of document.querySelectorAll("[data-dir]")) b.onclick=()=>move(b.dataset.dir);
 canvas.onclick=e=>{
   if(!state)return;const bounds=canvas.getBoundingClientRect();
-  const x=Math.floor((e.clientX-bounds.left)*canvas.width/bounds.width/tile);
-  const y=Math.floor((e.clientY-bounds.top)*canvas.height/bounds.height/tile);
+  const x=Math.floor(((e.clientX-bounds.left-canvas.clientLeft)*canvas.width/canvas.clientWidth+camera.x)/tile);
+  const y=Math.floor(((e.clientY-bounds.top-canvas.clientTop)*canvas.height/canvas.clientHeight+camera.y)/tile);
   const target=state.enemies.find(p=>p.x===x&&p.y===y);
   if(target)attack(target.id);
   else if(world.quest.npc.x===x&&world.quest.npc.y===y)void action("quest");
 };
 window.addEventListener("keydown",e=>{
-  if(!state||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName??""))return;
+  if(!state||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName??""))return;
   const key=e.key.toLowerCase();const dir=keys[key];
   if(dir){e.preventDefault();if(held!==dir){held=dir;move(dir);}}
-  else if((key===" "&&e.target?.tagName!=="BUTTON")||key==="e"){e.preventDefault();if(!e.repeat){if(key===" ")attack();else void action("quest");}}
+  else if((key===" "&&e.target?.tagName!=="BUTTON")||key==="e"||key==="q"){e.preventDefault();if(!e.repeat){if(key===" ")attack();else if(key==="q"&&!$("skill").disabled)attack(undefined,true);else if(key==="e")void action("quest");}}
 });
 window.addEventListener("keyup",e=>{if(keys[e.key.toLowerCase()]===held)held=null;});
 window.addEventListener("blur",()=>held=null);
 setInterval(()=>{if(held&&state)move(held);},140);
 setInterval(async()=>{
-  if(!token||busy)return;busy=true;
-  try{apply(await api("state"));}
-  catch(err){report(err.message);}
-  finally{busy=false;}
-},600);
+  if(!token||busy||activePoll)return;
+  const key=token, starting=revision;
+  activePoll=true;
+  try{
+    const next=await api("state",undefined,key);
+    if(!busy&&starting===revision&&key===token)apply(next);
+  }catch(err){if(starting===revision&&key===token)report(err.message);}
+  finally{activePoll=false;}
+},450);
+setInterval(()=>{frame++;if(state)draw();else avatarPreview();},150);
+compact.addEventListener("change",resizeScene);
 (async()=>{
   try{
-    world=await api("world");
+    [world,catalog]=await Promise.all([api("world"),api("progression")]);
     world.enemyTypes.forEach(t=>byType.set(t.id,t));
-    $("zone").textContent=world.name;canvas.width=world.map[0].length*tile;canvas.height=world.map.length*tile;
-    profileButtons();
-    void (async()=>{
+    $("zone").textContent=world.name;resizeScene();
+    setup();profileButtons();
+    // Keep the previously verified import opt-in: the original visual identity is pixel art.
+    if(new URLSearchParams(location.search).get("terreno")==="local")void(async()=>{
       const jina=await NirvanaTerrain.loadJina();
       if(jina.atlas){
         jinaAtlas=jina.atlas;
-        $("terrain-note").textContent="Terreno original de Jina1st · Las casillas sombreadas siguen las colisiones de Nirvana.";
+        $("terrain-note").textContent="Terreno original de Jina1st";
       }else{
         const {images,errors}=await NirvanaTerrain.load();
         for(const [key,value] of images)terrain.set(key,value);
-        const status=images.size?"Texturas locales: "+images.size+"/4.":"Terreno provisional: sin texturas locales.";
-        $("terrain-note").textContent=status+(jina.error?" "+jina.error:"")+
-          (errors.length?" No se pudo abrir: "+errors.join(", ")+".":"");
+        $("terrain-note").textContent=(images.size?"Texturas locales: "+images.size+"/4.":"Pixel art original")+
+          (jina.error?" "+jina.error:"")+(errors.length?" No se pudo abrir: "+errors.join(", ")+".":"");
       }
       backdrop=null;draw();
     })();

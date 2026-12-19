@@ -5,7 +5,7 @@ namespace NirvanaOnline.Local;
 public record Tile(int X, int Y);
 public record Rules(int StartingHealth, int Attack, int XpPerLevel, int LevelHealth, int MoveDelayMs,
     int AttackDelayMs, int RespawnSeconds);
-public record EnemyType(string Id, string Name, int Health, int Attack, int Xp, string Drop);
+public record EnemyType(string Id, string Name, int Health, int Attack, int Xp, string Drop, int Evasion = 0);
 public record EnemySpawn(string Id, string Type, int X, int Y);
 public record LocalQuest(string Name, string NpcName, Tile Npc, string Target, int Required, int RewardXp);
 
@@ -43,7 +43,7 @@ public sealed record WorldDefinition(string Name, string[] Map, Tile Start, Rule
         Require(EnemyTypes is { Length: > 0 } && EnemyTypes.All(t => t is not null &&
             !string.IsNullOrWhiteSpace(t.Id) && !string.IsNullOrWhiteSpace(t.Name) &&
             !string.IsNullOrWhiteSpace(t.Drop) && t is { Health: >= 1 and <= 10000,
-            Attack: >= 0 and <= 10000, Xp: >= 1 and <= 10000 }) &&
+            Attack: >= 0 and <= 10000, Xp: >= 1 and <= 10000, Evasion: >= 0 and <= 50 }) &&
             EnemyTypes.Select(t => t.Id).Distinct().Count() == EnemyTypes.Length, "Invalid enemy type.");
         Require(Enemies is { Length: > 0 and <= 256 } && Enemies.All(e => e is not null &&
             !string.IsNullOrWhiteSpace(e.Id) && EnemyTypes.Any(t => t.Id == e.Type) &&

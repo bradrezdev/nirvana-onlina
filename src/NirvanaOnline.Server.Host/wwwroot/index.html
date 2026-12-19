@@ -6,26 +6,49 @@
 <title>Nirvana Online · Valle del Alba</title>
 <link rel="stylesheet" href="/game.css">
 <script defer src="/terrain.js"></script>
+<script defer src="/pixel.js"></script>
 <script defer src="/game.js"></script>
 </head>
 <body><main>
-<header><div><p class="label">Nirvana Online / Prealfa local</p><h1 id="zone">Valle del Alba</h1></div><span id="online" class="badge">Juego local</span></header>
+<header class="mast"><div><p class="label">Nirvana Online <span>·</span> Prealfa</p><h1 id="zone">Valle del Alba</h1></div><span id="online" class="badge">Juego local</span></header>
 <section id="welcome" class="card">
-<h2>Entra al valle</h2><p>Crea un personaje para explorar el valle o retoma uno guardado en este navegador.</p>
-<form id="join"><label for="name">Nombre del personaje</label><div class="line"><input id="name" minlength="2" maxlength="20" required autocomplete="off"><button>Entrar al valle</button></div></form>
-<div id="profiles"></div><p>Abre otra pestaña y crea un personaje distinto para probar la partida compartida.</p>
+<div class="welcome-head"><p class="label">01 / El refugio</p><h2>Forja tu aventurero</h2><p>Tu clase te da una habilidad. El arma y los atributos los eliges tú.</p></div>
+<form id="join" class="forge">
+  <div class="preview"><canvas id="avatar" width="144" height="144" role="img" aria-label="Vista previa de tu personaje"></canvas><p id="class-preview"></p></div>
+  <div class="fields">
+    <label>Nombre<input id="name" minlength="2" maxlength="20" required autocomplete="off" placeholder="Nombre del personaje"></label>
+    <div class="pair"><label><span id="vocation-label">Clase</span><select id="vocation" aria-labelledby="vocation-label" required></select></label><label><span id="weapon-label">Arma inicial</span><select id="weapon" aria-labelledby="weapon-label" required></select></label></div>
+    <div class="appearance"><label><span id="height-label">Altura</span><select id="height" aria-labelledby="height-label"><option value="0">Baja</option><option value="1" selected>Media</option><option value="2">Alta</option></select></label>
+    <label><span id="hair-label">Cabello</span><select id="hair" aria-labelledby="hair-label"><option value="0">Corto</option><option value="1">Largo</option><option value="2">Trenza</option><option value="3">Ondulado</option><option value="4">Moño</option></select></label>
+    <label><span id="skin-label">Tono de piel</span><select id="skin" aria-labelledby="skin-label"><option value="0">1</option><option value="1">2</option><option value="2" selected>3</option><option value="3">4</option><option value="4">5</option><option value="5">6</option></select></label></div>
+    <label class="check"><input id="shield" type="checkbox"> Llevar escudo</label>
+    <button id="start" type="submit" disabled>Entrar al valle</button>
+  </div>
+</form>
+<section id="saved" hidden><p class="label">Continuar partida</p><div id="profiles"></div></section>
 </section>
 <div id="game" class="layout" hidden>
-<section class="map-card"><canvas id="map" role="img" aria-label="Mapa del Valle del Alba: senderos, guardiana y enemigos"></canvas>
+<section class="map-card">
+<div class="map-heading"><span class="label">02 / Exploración</span><p class="hint" id="terrain-note">Pixel art original</p></div>
+<canvas id="map" role="img" aria-label="Mapa del Valle del Alba: senderos, guardiana y enemigos"></canvas>
 <div class="controls" aria-label="Controles">
 <div class="move"><button data-dir="up" aria-label="Mover arriba">↑</button><button data-dir="left" aria-label="Mover izquierda">←</button><button data-dir="down" aria-label="Mover abajo">↓</button><button data-dir="right" aria-label="Mover derecha">→</button></div>
-<div class="line actions"><button id="attack">Atacar</button><button id="quest">Hablar</button></div>
+<div class="line actions"><button id="attack">Atacar</button><button id="skill" class="secondary">Habilidad</button><button id="quest" class="secondary">Hablar</button></div>
 </div>
-<p class="hint" id="terrain-note" aria-live="polite">Cargando texturas…</p>
-<p class="hint">Usa WASD o flechas. Espacio para atacar, E para hablar. Toca un enemigo cercano para atacarlo.</p>
+<p class="hint">WASD / flechas: mover · Espacio: atacar · Q: habilidad · E: hablar. También puedes tocar un enemigo para atacarlo.</p>
 </section>
 <aside>
-<section class="card"><p class="label">Personaje</p><h2 id="player"></h2><p id="stats"></p><label for="health">Salud</label><progress id="health" aria-label="Salud"></progress></section>
+<section class="card"><p class="label">Personaje</p><h2 id="player"></h2><p id="stats"></p><label for="health">Salud</label><progress id="health" aria-label="Salud"></progress><p class="hint" id="combat-stats"></p></section>
+<section class="card"><p class="label">Equipo y atributos</p>
+<label><span id="equipped-label">Arma</span><select id="equipped" aria-labelledby="equipped-label"></select></label>
+<label class="check"><input id="block" type="checkbox"> Escudo</label>
+<p id="points"></p>
+<div id="attributes"></div>
+<details id="training"><summary>Entrenar con Iria</summary>
+<label><span id="train-vocation-label">Cambiar clase</span><select id="train-vocation" aria-labelledby="train-vocation-label"></select></label>
+<button id="reset-stats" type="button" class="secondary">Redistribuir atributos</button>
+</details>
+</section>
 <section class="card"><p class="label">Misión</p><h2 id="questName"></h2><p id="objective"></p></section>
 <section class="card"><p class="label">Bolsa</p><ul id="bag"></ul></section>
 <button id="leave" class="secondary">Cambiar personaje</button>

@@ -1,8 +1,8 @@
 # Nirvana Online
 
-## Prealfa local independiente
+## RPG web de Nirvana: Valle del Alba
 
-Prueba **Valle del Alba**, un prototipo jugable con servidor y cliente propios, sin archivos del juego original. Consulta [cómo jugar y editar el mundo](src/NirvanaOnline.Server.Host/LOCAL.md). El plan de compatibilidad con el cliente de Tantra, descrito abajo, sigue separado de esta prealfa.
+Juega **Valle del Alba** desde el navegador. La prealfa usa pixel art original, personajes personalizables y ocho clases que pueden combinarse con cualquier arma incluida. Consulta [cómo jugar y editar el mundo](src/NirvanaOnline.Server.Host/LOCAL.md). El plan de compatibilidad con el cliente de Tantra, descrito abajo, sigue separado de esta prealfa.
 
 A reimplementation of the **Tantra Online** MMORPG (v6.9.0.6, HT Series engine) in **C# / .NET 8**, preserving the original client and assets while replacing the server with clean, modern code we can edit freely.
 

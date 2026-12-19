@@ -131,16 +131,68 @@ def run():
             assert final["inventory"]["Botín de prueba"] == 2
             assert action("quest")["self"]["xp"] == final["xp"]  # Cannot claim twice.
             assert token not in save.read_text()
+            catalog = req("/api/progression")
+            assert len(catalog["vocations"]) == 8 and len(catalog["weapons"]) == 4
+            known = {"barbaro", "tanque", "asesino", "arquero", "peleador", "curador", "hechicero", "invocador"}
+            assert {v["id"] for v in catalog["vocations"]} == known
+            for role in sorted(known):
+                for arm in catalog["weapons"]:
+                    choice = req("/api/characters", {"name": role + "-" + arm["id"], "vocation": role,
+                        "weapon": arm["id"], "appearance": {"height": 2, "hair": 4, "skin": 5}, "shield": True})
+                    info = choice["state"]["self"]
+                    assert (info["vocation"], info["weapon"], info["shield"]) == (role, arm["id"], True)
+                    assert info["appearance"] == {"height": 2, "hair": 4, "skin": 5}
+                    if (role, arm["id"]) == ("invocador", "guantes"):
+                        hybrid = choice["token"]
+            req("/api/characters", {"name": "Inválido", "appearance": {"height": 5}}, expected=400)
+            req("/api/characters", {"name": "Inválido", "vocation": "otro"}, expected=400)
+            req("/api/characters", {"name": "Inválido", "weapon": "otro"}, expected=400)
+
+            def build(kind, target=None, expected=200, **extra):
+                result = req("/api/actions", {"kind": kind, "target": target, **extra}, hybrid, expected)
+                return result["state"]["self"] if result else None
+
+            original = req("/api/state", key=hybrid)["self"]
+            assert build("attribute", "health")["maxHealth"] == original["maxHealth"] + 3
+            build("attribute", "agility")
+            assert build("attribute", "agility")["evasion"] == 4
+            build("attribute", "intellect")
+            build("attribute", "strength", expected=409)
+            assert build("equip", "espada")["vocation"] == "invocador"
+            assert build("equip", "guantes")["weapon"] == "guantes"
+            assert build("skill")["familiar"] == 2
+            build("skill", expected=429)
+            build("vocation", "asesino", expected=409)
+            build("move", dx=1, dy=0)
+            info = build("vocation", "asesino")
+            assert (info["vocation"], info["weapon"], info["shield"], info["familiar"]) == ("asesino","guantes",True,0)
+            assert build("reset-attributes")["points"] == 4
+            assert build("equip", "baston")["weapon"] == "baston"
+            assert build("attribute", "intellect")["attackPower"] == 6
+            assert build("equip", "arco")["weapon"] == "arco"
+            time.sleep(1.05)  # The shared enemy was defeated by the first character.
+            build("attack", "brote-a")  # Four tiles away; melee can never hit from here.
+            assert req("/api/state", key=hybrid)["self"]["attributes"]["intellect"] == 1
         finally:
             stop(server)
+        # Older save records have none of the newly added fields.
+        saved = json.loads(save.read_text())
+        legacy = next(record for record in saved if record["name"] == "Rio")
+        for field in ("vocation", "appearance", "weapon", "shield", "attributes", "ward", "familiar"):
+            legacy.pop(field, None)
+        save.write_text(json.dumps(saved))
         server = start()
         try:
             reopened = req("/api/state", key=token)["self"]
             assert reopened == final
-            assert req("/api/state", key=b["token"])["self"]["inventory"] == {}
+            legacy = req("/api/state", key=b["token"])["self"]
+            assert legacy["inventory"] == {} and legacy["vocation"] == "peleador"
+            info = req("/api/state", key=hybrid)["self"]
+            assert info["vocation"] == "asesino" and info["weapon"] == "arco" and info["shield"]
+            assert info["appearance"] == {"height": 2, "hair": 4, "skin": 5} and info["points"] == 3
         finally:
             stop(server)
-    print("OK: two players, authoritative actions, combat, respawn, quest, edited world, persistence and restart.")
+    print("OK: two players, authoritative actions, combat, respawn, quest, edited world, 32 class/weapon combinations, attributes, range, cooldowns, legacy and new saves.")
 
 
 if __name__ == "__main__":
