@@ -1,0 +1,61 @@
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const [dist] = process.argv.slice(2);
+const { world, catalog } = vm.runInNewContext(fs.readFileSync(dist+"/solo-data.js","utf8")+"\nNIRVANA_SOLO_DATA");
+require("./engine.js");
+
+let time=100000;
+const records=new Map();
+const storage={getItem:k=>records.get(k),setItem:(k,v)=>records.set(k,v)};
+let game=createNirvanaSolo(world,catalog,storage,()=>time,()=>.99);
+const create=(name,options={})=>game.request("characters",{name,vocation:"invocador",weapon:"guantes",shield:true,
+  appearance:{height:2,hair:4,skin:5},...options});
+assert.equal(catalog.techniques.length,47);
+assert.throws(()=>create("Sin afinidad",{technique:"poison"}),e=>e.status===403);
+assert.throws(()=>create("Fuego prohibido",{technique:"fire"}),e=>e.status===403);
+const {token,state:first}=create("Luna de prueba",{tradition:"vidya",technique:"attack"});
+const act=(kind,extra={})=>{time+=180;return game.request("actions",{kind,...extra},token).state;};
+const state=()=>game.request("state",undefined,token);
+assert.equal(first.self.appearance.height,2);
+assert.equal(first.self.weapon,"guantes");
+assert.equal(first.self.tp,24);
+assert.deepEqual(first.players,[]);
+assert.equal(act("attribute",{target:"health"}).self.maxHealth,43);
+assert.equal(act("skill").self.familiar,2);
+assert.equal(act("move",{dx:1,dy:0}).self.x,4);
+assert.equal(act("quest").self.questState,"active");
+assert.throws(()=>act("move",{dx:1,dy:0}),e=>e.status===409); // Iria blocks the tile.
+act("move",{dx:0,dy:1});
+for(let i=0;i<3;i++)act("move",{dx:1,dy:0});
+act("move",{dx:0,dy:-1});
+const buff=act("weapon-skill");
+assert.equal(buff.self.tp,20);
+assert.equal(buff.self.effects[0].id,"attack");
+assert.throws(()=>act("weapon-skill"),e=>e.status===429);
+assert.equal(act("attack",{target:"brote-a"}).self.familiar,1);
+time+=600;
+assert.equal(act("attack",{target:"brote-a"}).self.questKills,1);
+time+=world.rules.respawnSeconds*1000+20;
+assert.equal(state().self.effects.length,0);
+let won=state();
+for(let i=0;i<3&&won.self.questKills<2;i++){
+  time+=700;
+  won=act("attack",{target:"brote-a"});
+}
+assert.equal(won.self.inventory["Semilla de ámbar"],2);
+assert.equal(won.self.questKills,2);
+act("move",{dx:-1,dy:0});act("move",{dx:0,dy:1});act("move",{dx:-1,dy:0});
+assert.equal(act("quest").self.questState,"done");
+assert.equal(state().self.level,2);
+assert.equal(act("quest").self.xp,30);
+game=createNirvanaSolo(world,catalog,storage,()=>time,()=>.99);
+assert.deepEqual(game.profiles(),[{key:token,name:"Luna de prueba"}]);
+assert.equal(state().self.questState,"done");
+assert.equal(state().self.maxHealth,49);
+assert.equal(state().self.tradition,"vidya");
+const blockedStore={getItem:()=>null,setItem:()=>{throw new Error("storage disabled");}};
+const disabledGame=createNirvanaSolo(world,catalog,blockedStore,()=>time,()=>.99);
+assert.match(disabledGame.request("characters",{name:"Solo sesión"}).state.storageWarning,/No se puede guardar/);
+console.log("OK: no network, independent profile, affinities, technique TP and expiry, collision, quest, combat, loot, XP, reload and storage warning.");
