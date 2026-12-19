@@ -1,0 +1,8 @@
+**
+!src/
+!src/NirvanaOnline.Server.Host/
+!src/NirvanaOnline.Server.Host/*.cs
+!src/NirvanaOnline.Server.Host/*.csproj
+!src/NirvanaOnline.Server.Host/world.json
+!src/NirvanaOnline.Server.Host/wwwroot/
+!src/NirvanaOnline.Server.Host/wwwroot/**

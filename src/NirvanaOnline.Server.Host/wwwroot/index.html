@@ -10,8 +10,17 @@
 <script defer src="/game.js"></script>
 </head>
 <body><main>
-<header class="mast"><div><p class="label">Nirvana Online <span>·</span> Prealfa</p><h1 id="zone">Valle del Alba</h1></div><span id="online" class="badge">Juego local</span></header>
-<section id="welcome" class="card">
+<header class="mast"><div><p class="label">Nirvana Online <span>·</span> Prealfa</p><h1 id="zone">Valle del Alba</h1></div><div class="line"><span id="online" class="badge">Cargando</span><button id="sign-out" class="secondary" hidden>Cerrar sesión</button></div></header>
+<section id="account" class="card" hidden>
+<p class="label">Nirvana Online</p><h2>Tu cuenta</h2>
+<p>Inicia sesión para retomar tus personajes desde cualquier dispositivo.</p>
+<form id="auth-form">
+<label>Correo electrónico<input name="email" type="email" maxlength="254" autocomplete="email" required></label>
+<label>Contraseña<input name="password" type="password" maxlength="72" autocomplete="current-password" required></label>
+<div class="line"><button type="submit" value="login">Iniciar sesión</button><button type="submit" value="signup" class="secondary">Crear cuenta</button></div>
+</form>
+</section>
+<section id="welcome" class="card" hidden>
 <div class="welcome-head"><p class="label">01 / El refugio</p><h2>Forja tu aventurero</h2><p>Tu clase te da una habilidad. El arma y los atributos los eliges tú.</p></div>
 <form id="join" class="forge">
   <div class="preview"><canvas id="avatar" width="144" height="144" role="img" aria-label="Vista previa de tu personaje"></canvas><p id="class-preview"></p></div>

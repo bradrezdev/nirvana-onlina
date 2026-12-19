@@ -25,3 +25,8 @@ details{border-top:1px solid var(--line);margin-top:12px;padding-top:9px}details
 [hidden]{display:none!important}
 @media(max-width:760px){.layout{grid-template-columns:1fr}aside{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}.map-card{padding:8px}}
 @media(max-width:560px){.forge{grid-template-columns:1fr}.preview{min-height:116px;grid-template-columns:85px 1fr;place-content:center;align-items:center;gap:12px}.preview p{min-height:auto;text-align:left}.controls .actions{gap:5px}.actions button{padding-inline:8px}.map-heading .hint{font-size:11px}}
+
+#account{max-width:510px;padding:clamp(15px,3vw,30px)}
+#account>p:not(.label){color:var(--muted);margin-top:4px}
+#auth-form{display:grid;gap:11px;margin-top:16px}
+#auth-form .line{margin-top:4px}
