@@ -30,3 +30,8 @@ details{border-top:1px solid var(--line);margin-top:12px;padding-top:9px}details
 #account>p:not(.label){color:var(--muted);margin-top:4px}
 #auth-form{display:grid;gap:11px;margin-top:16px}
 #auth-form .line{margin-top:4px}
+
+#tp{accent-color:#9dbdf2}
+#technique-description{margin-top:9px}
+#active-effects{color:#ead096;margin-top:3px}
+#weapon-skill{background:#36504d;color:#f4e5ae}

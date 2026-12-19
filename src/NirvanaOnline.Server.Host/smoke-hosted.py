@@ -32,6 +32,7 @@ def run():
         tls.load_cert_chain(cert, key)
         rows = {}
         failures = set()
+        catalog = json.loads((ROOT / "weapon-techniques.json").read_text())
 
         class MockSupabase(BaseHTTPRequestHandler):
             def log_message(self, *args):
@@ -58,6 +59,9 @@ def run():
                     token = self.headers.get("Authorization", "").removeprefix("Bearer ")
                     owner = next((id for id, expected in USERS.values() if expected == token), None)
                     self.send_json(200, {"id": owner}) if owner else self.send_json(401, {})
+                elif self.path.startswith("/rest/v1/nirvana_weapon_techniques?"):
+                    assert self.headers["apikey"] == "sb_secret_test"
+                    self.send_json(200, [{"definition": t} for t in catalog])
                 elif self.path.startswith("/rest/v1/nirvana_characters?"):
                     assert self.headers["apikey"] == "sb_secret_test"
                     self.send_json(200, list(rows.values()))
@@ -182,6 +186,8 @@ def run():
             assert req("/api/actions", {"kind": "attribute", "target": "health"}, cookie=first, character=id_1)[0]["state"]["self"]["maxHealth"] == 43
             assert rows[id_1]["owner_id"] == USERS["first@example.test"][0]
             assert rows[id_1]["data"]["tokenHash"] == ""
+            assert rows[id_1]["data"]["parameters"]["hpMax"] == 43
+            assert rows[id_1]["data"]["tradition"] == "libre"
             assert req("/api/account/logout", {}, cookie=second)[1].startswith("__Secure-nirvana=;")
         finally:
             stop(server)
