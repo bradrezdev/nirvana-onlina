@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Content Update="world.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Update="weapon-techniques.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
